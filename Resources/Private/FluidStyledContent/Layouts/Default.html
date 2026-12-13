@@ -9,7 +9,7 @@
         <f:then>
 
             <div id="{record.anchor}" class="frame frame-{data.frame_class} frame-type-{data.CType} frame-layout-{data.layout}{f:if(condition: data.space_before_class, then: ' frame-space-before-{data.space_before_class}')}{f:if(condition: data.space_after_class, then: ' frame-space-after-{data.space_after_class}')}">
-                <f:for each="{record.anchorAliases}" as="anchorAlias"><a id="{anchorAlias}"></a></f:for>
+                <f:for each="{record.anchorAliases}" as="anchorAlias"><span id="{anchorAlias}"></span></f:for>
                 <f:render section="Before" optional="true">
                     <f:render partial="DropIn/Before/All" arguments="{_all}" />
                 </f:render>
@@ -28,8 +28,8 @@
         </f:then>
         <f:else>
 
-            <a id="{record.anchor}"></a>
-            <f:for each="{record.anchorAliases}" as="anchorAlias"><a id="{anchorAlias}"></a></f:for>
+            <span id="{record.anchor}"></span>
+            <f:for each="{record.anchorAliases}" as="anchorAlias"><span id="{anchorAlias}"></span></f:for>
             <f:if condition="{data.space_before_class}">
                 <div class="frame-space-before-{data.space_before_class}"></div>
             </f:if>

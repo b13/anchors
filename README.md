@@ -1,8 +1,7 @@
 # Anchors for TYPO3—Readable Jump Links to Content Elements
 
 TYPO3 lets editors link to a single content element, and the link ends in
-`#c123`. It works, but nobody can read it, nobody can type it, and it changes
-when the element is copied to another site.
+`#c123`. It works, but nobody can read it and nobody can type it.
 
 Anchors adds one optional field to every content element. Enter `pricing`,
 and the element can be reached at `…/your-page#pricing`. Links that editors
@@ -37,7 +36,7 @@ with the record's anchor, and keep the default ids for existing links:
 
 ```html
 <div id="{record.anchor}" class="frame">
-    <f:for each="{record.anchorAliases}" as="anchorAlias"><a id="{anchorAlias}"></a></f:for>
+    <f:for each="{record.anchorAliases}" as="anchorAlias"><span id="{anchorAlias}"></span></f:for>
     …
 </div>
 ```

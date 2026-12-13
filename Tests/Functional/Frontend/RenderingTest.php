@@ -52,7 +52,7 @@ final class RenderingTest extends FunctionalTestCase
         $html = (string)$this->executeFrontendSubRequest(new InternalRequest('https://example.com/'))->getBody();
 
         self::assertStringContainsString('id="hreflang"', $html);
-        self::assertStringContainsString('<a id="c10"></a>', $html);
+        self::assertStringContainsString('<span id="c10"></span>', $html);
         self::assertStringContainsString('id="c14"', $html);
         self::assertMatchesRegularExpression('/href="[^"]*#hreflang"/', $html);
         self::assertMatchesRegularExpression('/href="[^"]*#c14"/', $html);
@@ -65,8 +65,8 @@ final class RenderingTest extends FunctionalTestCase
         $html = (string)$this->executeFrontendSubRequest(new InternalRequest('https://example.com/de/'))->getBody();
 
         self::assertStringContainsString('id="hreflang-de"', $html);
-        self::assertStringContainsString('<a id="c10"></a>', $html);
-        self::assertStringContainsString('<a id="c11"></a>', $html);
+        self::assertStringContainsString('<span id="c10"></span>', $html);
+        self::assertStringContainsString('<span id="c11"></span>', $html);
         self::assertMatchesRegularExpression('/href="[^"]*#hreflang-de"/', $html);
     }
 }
