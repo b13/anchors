@@ -1,0 +1,24 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+    public: false
+
+  B13\Anchors\:
+    resource: '../Classes/*'
+
+  B13\Anchors\Hooks\DuplicateAnchorWarning:
+    public: true
+
+  B13\Anchors\Form\Evaluation\AnchorEvaluation:
+    public: true
+
+  # Public for direct use from other code and from the functional tests.
+  B13\Anchors\Service\AnchorNormalizer:
+    public: true
+
+  B13\Anchors\Service\AnchorResolver:
+    public: true
+
+  B13\Anchors\Service\AnchorConflictFinder:
+    public: true

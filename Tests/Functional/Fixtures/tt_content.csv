@@ -1,0 +1,11 @@
+"tt_content"
+,"uid","pid","sys_language_uid","l18n_parent","CType","header","bodytext","tx_anchors_anchor","colPos","sorting"
+,10,1,0,0,"text","Hreflang","Body","hreflang",0,10
+,11,1,1,10,"text","Hreflang DE","Inhalt","hreflang-de",0,10
+,12,1,0,0,"text","Links","<p><a href=""t3://page?uid=1#10"">Jump</a> <a href=""t3://page?uid=1#14"">Plain</a></p>","",0,20
+,13,1,1,12,"text","Links DE","<p><a href=""t3://page?uid=1#10"">Springen</a></p>","",0,20
+,14,1,0,0,"text","Plain","Body","",0,30
+,20,3,0,0,"text","FAQ","Body","faq",0,10
+,21,3,0,0,"text","More","Body","faq-2",0,20
+,22,3,1,0,"text","FAQ DE","Inhalt","",0,30
+,23,3,-1,0,"text","All languages","Body","",0,40

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" target-language="de" datatype="plaintext" original="EXT:anchors/Resources/Private/Language/locallang.xlf" product-name="anchors">
+        <header/>
+        <body>
+            <trans-unit id="warning.title" resname="warning.title">
+                <source>Check the anchor</source>
+                <target>Sprunganker prüfen</target>
+            </trans-unit>
+            <trans-unit id="warning.duplicate" resname="warning.duplicate">
+                <source>The anchor "#%1$s" is already used on this page by "%2$s" [%3$d]. Only the first of the two can be reached by the link.</source>
+                <target>Der Sprunganker „#%1$s“ wird auf dieser Seite schon von „%2$s“ [%3$d] verwendet. Ein Link erreicht nur das erste der beiden Elemente.</target>
+            </trans-unit>
+            <trans-unit id="warning.noHeader" resname="warning.noHeader">
+                <source>element without header</source>
+                <target>Element ohne Überschrift</target>
+            </trans-unit>
+            <trans-unit id="warning.defaultId" resname="warning.defaultId">
+                <source>The anchor "#%1$s" looks like the default anchor of another content element. Choose a different name.</source>
+                <target>Der Sprunganker „#%1$s“ sieht aus wie der Standard-Anker eines anderen Inhaltselements. Bitte einen anderen Namen wählen.</target>
+            </trans-unit>
+            <trans-unit id="warning.reserved" resname="warning.reserved">
+                <source>The anchor "#%1$s" is reserved, because the page template already uses this id. Choose a different name.</source>
+                <target>Der Sprunganker „#%1$s“ ist reserviert, weil das Seiten-Template diese ID schon verwendet. Bitte einen anderen Namen wählen.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

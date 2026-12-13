@@ -1,0 +1,10 @@
+.Build/
+vendor/
+var/
+packages/
+composer.lock
+.phpunit.result.cache
+
+# Local-only files that must never be committed to this public repository
+/.internal/
+/.claude/

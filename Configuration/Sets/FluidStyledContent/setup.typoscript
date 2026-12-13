@@ -1,0 +1,6 @@
+lib.contentElement {
+    # Low priority on purpose: a sitepackage layout (usually 10 or higher) still wins.
+    layoutRootPaths.5 = EXT:anchors/Resources/Private/FluidStyledContent/Layouts/
+    # TYPO3 v14 already provides "record" with this key. On v13 this adds it.
+    dataProcessing.1770716912 = record-transformation
+}

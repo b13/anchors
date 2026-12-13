@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of TYPO3 CMS-based extension "anchors" by b13.
+ *
+ * It is free software; you can redistribute it and/or modify it under
+ * the terms of the GNU General Public License, either version 2
+ * of the License, or any later version.
+ */
+
+namespace B13\Anchors\Tests\Functional\Hooks;
+
+use B13\Anchors\Tests\Functional\SiteTrait;
+use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\DataHandling\DataHandler;
+use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
+use TYPO3\CMS\Core\Messaging\FlashMessageService;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+
+final class DuplicateAnchorWarningTest extends FunctionalTestCase
+{
+    use SiteTrait;
+
+    protected array $coreExtensionsToLoad = ['workspaces'];
+
+    protected array $testExtensionsToLoad = ['b13/anchors'];
+
+    protected array $configurationToUseInTestInstance = [
+        'EXTENSIONS' => [
+            'anchors' => [
+                'enabledTypes' => '',
+                'disabledTypes' => 'div',
+                'reservedAnchors' => 'main,footer',
+            ],
+        ],
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/tt_content.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/be_users.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/sys_workspace.csv');
+        $this->writeSiteConfiguration();
+        $backendUser = $this->setUpBackendUser(1);
+        $GLOBALS['LANG'] = $this->get(LanguageServiceFactory::class)->createFromUserPreferences($backendUser);
+        $this->flashMessages(true);
+    }
+
+    #[Test]
+    public function valueIsNormalizedOnSave(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'Über uns!']]]);
+
+        self::assertSame('ueber-uns', $this->anchorOf(21));
+    }
+
+    #[Test]
+    public function duplicateInSameLanguageWarns(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('#faq', $messages[0]);
+        self::assertStringContainsString('[20]', $messages[0]);
+        // Saved as entered, nothing renamed.
+        self::assertSame('faq', $this->anchorOf(21));
+    }
+
+    #[Test]
+    public function sameAnchorInOtherLanguageDoesNotWarn(): void
+    {
+        $this->save(['tt_content' => [22 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
+    public function elementForAllLanguagesCollidesWithEveryLanguage(): void
+    {
+        $this->save(['tt_content' => [23 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function sameAnchorOnOtherPageDoesNotWarn(): void
+    {
+        $this->save(['tt_content' => [14 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
+    public function defaultIdAndReservedIdWarn(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'c99']]]);
+        self::assertCount(1, $this->flashMessages(true));
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'footer']]]);
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function newRecordIsChecked(): void
+    {
+        $this->save(['tt_content' => ['NEW1' => ['pid' => 3, 'CType' => 'text', 'header' => 'New', 'tx_anchors_anchor' => 'faq']]]);
+
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function duplicateAgainstLiveRecordWarnsInWorkspace(): void
+    {
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function workspaceVersionWithOtherAnchorDoesNotCountInWorkspace(): void
+    {
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $this->save(['tt_content' => [20 => ['tx_anchors_anchor' => 'questions']]]);
+        $this->flashMessages(true);
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
+    public function workspaceChangesDoNotCountInLive(): void
+    {
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $this->save(['tt_content' => [20 => ['tx_anchors_anchor' => 'questions']]]);
+        $GLOBALS['BE_USER']->setWorkspace(0);
+        $this->flashMessages(true);
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function elementDeletedInWorkspaceDoesNotCount(): void
+    {
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $dataHandler = $this->get(DataHandler::class);
+        $dataHandler->start([], ['tt_content' => [20 => ['delete' => 1]]]);
+        $dataHandler->process_cmdmap();
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
+    public function translationFollowsTheDefaultLanguage(): void
+    {
+        // Record 11 is the translation of 10 and has no l10n_state yet: every field follows its parent.
+        $this->save(['tt_content' => [10 => ['tx_anchors_anchor' => 'hreflang-new']]]);
+
+        self::assertSame('hreflang-new', $this->anchorOf(11));
+    }
+
+    #[Test]
+    public function translationWithCustomValueKeepsItsOwnAnchor(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('tt_content')
+            ->update('tt_content', ['tx_anchors_anchor' => 'links-de', 'l10n_state' => '{"tx_anchors_anchor":"custom"}'], ['uid' => 13]);
+
+        $this->save(['tt_content' => [12 => ['tx_anchors_anchor' => 'links']]]);
+
+        self::assertSame('links-de', $this->anchorOf(13));
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    private function save(array $data): void
+    {
+        $dataHandler = $this->get(DataHandler::class);
+        $dataHandler->start($data, []);
+        $dataHandler->process_datamap();
+        self::assertSame([], $dataHandler->errorLog);
+    }
+
+    private function anchorOf(int $uid): string
+    {
+        $row = $this->get(ConnectionPool::class)->getConnectionForTable('tt_content')
+            ->select(['tx_anchors_anchor'], 'tt_content', ['uid' => $uid])->fetchAssociative();
+        return (string)($row['tx_anchors_anchor'] ?? '');
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function flashMessages(bool $flush = false): array
+    {
+        $queue = $this->get(FlashMessageService::class)->getMessageQueueByIdentifier();
+        $messages = $flush ? $queue->getAllMessagesAndFlush() : $queue->getAllMessages();
+        return array_map(static fn ($message): string => $message->getMessage(), $messages);
+    }
+}

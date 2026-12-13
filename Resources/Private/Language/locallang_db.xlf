@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file source-language="en" datatype="plaintext" original="EXT:anchors/Resources/Private/Language/locallang_db.xlf" product-name="anchors">
+        <header/>
+        <body>
+            <trans-unit id="tt_content.tx_anchors_anchor" resname="tt_content.tx_anchors_anchor">
+                <source>Anchor</source>
+            </trans-unit>
+            <trans-unit id="tt_content.tx_anchors_anchor.description" resname="tt_content.tx_anchors_anchor.description">
+                <source>Optional readable jump anchor, for example "pricing" for …/page#pricing. Lowercase letters, digits, "-" and "_". Without a value, the element keeps its default anchor #c + ID.</source>
+            </trans-unit>
+            <trans-unit id="tt_content.tx_anchors_anchor.placeholder" resname="tt_content.tx_anchors_anchor.placeholder">
+                <source>e.g. pricing</source>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

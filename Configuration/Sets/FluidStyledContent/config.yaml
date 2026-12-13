@@ -1,0 +1,4 @@
+name: b13/anchors-fluid-styled-content
+label: 'Anchors: readable ids in fluid_styled_content'
+dependencies:
+  - typo3/fluid-styled-content

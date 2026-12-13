@@ -1,0 +1,6 @@
+# cat=basic; type=string; label=Content types with an anchor field:Comma-separated list of CType values. Empty means every content type.
+enabledTypes =
+# cat=basic; type=string; label=Content types without an anchor field:Comma-separated list of CType values that never get the field, for example a plain divider.
+disabledTypes = div
+# cat=basic; type=string; label=Reserved anchors:Comma-separated ids your templates already use. Editors are warned when they enter one of them.
+reservedAnchors = top,main,content,header,footer,navigation,nav,menu

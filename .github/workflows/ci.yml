@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  testsuite:
+    name: TYPO3 v${{ matrix.typo3 }} on PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - typo3: '13'
+            php: '8.2'
+          - typo3: '13'
+            php: '8.4'
+          - typo3: '14'
+            php: '8.2'
+          - typo3: '14'
+            php: '8.5'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: intl, mbstring, json, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict --no-check-lock
+
+      - name: Install dependencies
+        run: |
+          composer require --no-update --no-interaction \
+            typo3/cms-core:"^${{ matrix.typo3 }}" \
+            typo3/cms-backend:"^${{ matrix.typo3 }}" \
+            typo3/cms-frontend:"^${{ matrix.typo3 }}"
+          composer require --dev --no-update --no-interaction \
+            typo3/cms-fluid-styled-content:"^${{ matrix.typo3 }}" \
+            typo3/cms-workspaces:"^${{ matrix.typo3 }}"
+          composer update --no-interaction --no-progress
+
+      - name: Lint PHP
+        run: find . -path ./.Build -prune -o -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > /dev/null
+
+      - name: Lint XLIFF
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libxml2-utils
+          find Resources -name '*.xlf' -print0 | xargs -0 -r -n1 xmllint --noout
+
+      - name: Coding standards
+        run: .Build/bin/php-cs-fixer fix --dry-run --diff --config=.php-cs-fixer.dist.php
+
+      - name: PHPStan
+        run: .Build/bin/phpstan analyse -c Build/phpstan/phpstan.neon --no-progress --memory-limit=1G
+
+      - name: Unit tests
+        run: .Build/bin/phpunit -c Build/phpunit/UnitTests.xml
+
+      - name: Functional tests
+        run: .Build/bin/phpunit -c Build/phpunit/FunctionalTests.xml
+        env:
+          typo3DatabaseDriver: pdo_sqlite
