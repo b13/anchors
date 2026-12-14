@@ -119,6 +119,59 @@ final class LinkCacheTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function removingTheAnchorUpdatesCachedPagesThatLinkToTheElement(): void
+    {
+        self::assertContains('/#plain', $this->fragmentLinks());
+
+        $this->save([14 => ['tx_anchors_anchor' => '']]);
+
+        $links = $this->fragmentLinks();
+        self::assertContains('/#c14', $links);
+        self::assertNotContains('/#plain', $links);
+    }
+
+    #[Test]
+    public function movingTheElementFlushesItsTag(): void
+    {
+        // A moved element is still found by its uid, so the rendered link does not show the flush.
+        $cache = $this->get(CacheManager::class)->getCache('pages');
+        $cache->set('moved', 'x', [LinkCacheTag::forElement(14)]);
+        $cache->set('other', 'x', [LinkCacheTag::forElement(10)]);
+
+        $this->command(['tt_content' => [14 => ['move' => 3]]]);
+
+        self::assertFalse($cache->has('moved'));
+        self::assertTrue($cache->has('other'));
+    }
+
+    #[Test]
+    public function restoringTheElementUpdatesCachedPagesThatLinkToIt(): void
+    {
+        $this->command(['tt_content' => [14 => ['delete' => 1]]]);
+        self::assertContains('/#c14', $this->fragmentLinks());
+
+        $this->command(['tt_content' => [14 => ['undelete' => 1]]]);
+
+        $links = $this->fragmentLinks();
+        self::assertContains('/#plain', $links);
+        self::assertNotContains('/#c14', $links);
+    }
+
+    #[Test]
+    public function localizingTheElementUpdatesCachedPagesThatLinkToIt(): void
+    {
+        $this->addLinkToGermanPage();
+        self::assertContains('/de/#plain', $this->fragmentLinks());
+        $this->changeWithoutFlushing(14, 'copied');
+
+        $this->command(['tt_content' => [14 => ['localize' => 1]]]);
+
+        $links = $this->fragmentLinks();
+        self::assertContains('/de/#copied', $links);
+        self::assertNotContains('/de/#plain', $links);
+    }
+
+    #[Test]
     public function settingAnAnchorLaterUpdatesCachedPagesThatLinkToTheElement(): void
     {
         $this->changeWithoutFlushing(14, '');
