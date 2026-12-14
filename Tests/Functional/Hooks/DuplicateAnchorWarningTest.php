@@ -198,13 +198,25 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function defaultIdAndReservedIdWarn(): void
+    public function defaultIdWarns(): void
     {
         $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'c99']]]);
-        self::assertCount(1, $this->flashMessages(true));
 
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('"#c99" looks like the default anchor', $messages[0]);
+        self::assertSame('c99', $this->anchorOf(21));
+    }
+
+    #[Test]
+    public function reservedIdWarns(): void
+    {
         $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'footer']]]);
-        self::assertCount(1, $this->flashMessages());
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('"#footer" is reserved', $messages[0]);
+        self::assertSame('footer', $this->anchorOf(21));
     }
 
     #[Test]
