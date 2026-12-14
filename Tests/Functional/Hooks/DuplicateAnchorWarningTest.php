@@ -171,6 +171,68 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function movingToPageWithSameAnchorWarns(): void
+    {
+        $this->save(['tt_content' => [14 => ['tx_anchors_anchor' => 'faq']]]);
+        self::assertSame([], $this->flashMessages());
+
+        $this->command(['tt_content' => [14 => ['move' => 3]]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('#faq', $messages[0]);
+        self::assertStringContainsString('[20]', $messages[0]);
+    }
+
+    #[Test]
+    public function movingWithinThePageDoesNotWarnWithoutDuplicate(): void
+    {
+        $this->command(['tt_content' => [20 => ['move' => -21]]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
+    public function movingToPageWithSameAnchorWarnsInWorkspace(): void
+    {
+        $this->save(['tt_content' => [14 => ['tx_anchors_anchor' => 'faq']]]);
+        $GLOBALS['BE_USER']->setWorkspace(1);
+
+        $this->command(['tt_content' => [14 => ['move' => 3]]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('[20]', $messages[0]);
+    }
+
+    #[Test]
+    public function changingTheLanguageToOneWithSameAnchorWarns(): void
+    {
+        $this->save(['tt_content' => [22 => ['tx_anchors_anchor' => 'faq']]]);
+        self::assertSame([], $this->flashMessages());
+
+        $this->save(['tt_content' => [22 => ['sys_language_uid' => 0]]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('[20]', $messages[0]);
+    }
+
+    #[Test]
+    public function restoringDeletedElementWithSameAnchorWarns(): void
+    {
+        $this->command(['tt_content' => [20 => ['delete' => 1]]]);
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+        self::assertSame([], $this->flashMessages());
+
+        $this->command(['tt_content' => [20 => ['undelete' => 1]]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('[21]', $messages[0]);
+    }
+
+    #[Test]
     public function duplicateAgainstLiveRecordWarnsInWorkspace(): void
     {
         $GLOBALS['BE_USER']->setWorkspace(1);
@@ -208,9 +270,7 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     public function elementDeletedInWorkspaceDoesNotCount(): void
     {
         $GLOBALS['BE_USER']->setWorkspace(1);
-        $dataHandler = $this->get(DataHandler::class);
-        $dataHandler->start([], ['tt_content' => [20 => ['delete' => 1]]]);
-        $dataHandler->process_cmdmap();
+        $this->command(['tt_content' => [20 => ['delete' => 1]]]);
 
         $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
 
@@ -245,6 +305,17 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
         $dataHandler = $this->get(DataHandler::class);
         $dataHandler->start($data, []);
         $dataHandler->process_datamap();
+        self::assertSame([], $dataHandler->errorLog);
+    }
+
+    /**
+     * @param array<string, mixed> $commands
+     */
+    private function command(array $commands): void
+    {
+        $dataHandler = $this->get(DataHandler::class);
+        $dataHandler->start([], $commands);
+        $dataHandler->process_cmdmap();
         self::assertSame([], $dataHandler->errorLog);
     }
 

@@ -19,7 +19,9 @@ use B13\Anchors\Service\AnchorNormalizer;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Core\Environment;
+use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Localization\LanguageService;
@@ -41,6 +43,11 @@ use TYPO3\CMS\Core\Utility\MathUtility;
 final class DuplicateAnchorWarning
 {
     private const LLL = 'LLL:EXT:anchors/Resources/Private/Language/locallang.xlf:';
+
+    /**
+     * A change of one of these fields can create a duplicate.
+     */
+    private const RELEVANT_FIELDS = [AnchorField::NAME => true, 'pid' => true, 'sys_language_uid' => true];
 
     /**
      * Messages already reported, per DataHandler run. This hook is a shared
@@ -66,18 +73,37 @@ final class DuplicateAnchorWarning
      */
     public function processDatamap_afterDatabaseOperations(string $status, string $table, string|int $id, array $fieldArray, DataHandler $dataHandler): void
     {
-        if ($table !== AnchorField::TABLE || !array_key_exists(AnchorField::NAME, $fieldArray)) {
+        if ($table !== AnchorField::TABLE || array_intersect_key($fieldArray, self::RELEVANT_FIELDS) === []) {
             return;
         }
         $uid = MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : (int)($dataHandler->substNEWwithIDs[$id] ?? 0);
-        if ($uid <= 0) {
+        $this->check($uid, $dataHandler);
+    }
+
+    /**
+     * Moving and restoring an element can create a duplicate without the
+     * anchor being part of the submitted data.
+     */
+    public function processCmdmap_postProcess(string $command, string $table, string|int $id, mixed $value, DataHandler $dataHandler, mixed $pasteUpdate = false): void
+    {
+        if ($table !== AnchorField::TABLE || !in_array($command, ['move', 'undelete'], true)) {
             return;
         }
-        $record = $this->fetchRecord($uid);
+        if (is_array($pasteUpdate) && array_intersect_key($pasteUpdate, self::RELEVANT_FIELDS) !== []) {
+            // Pasting into another language: the element is checked when these fields are saved.
+            return;
+        }
+        $this->check((int)$id, $dataHandler);
+    }
+
+    private function check(int $uid, DataHandler $dataHandler): void
+    {
+        $record = $this->fetchRecord($uid, (int)$dataHandler->BE_USER->workspace);
         $anchor = (string)($record[AnchorField::NAME] ?? '');
         if ($record === null || $anchor === '') {
             return;
         }
+        $uid = (int)$record['uid'];
         $workspaceId = (int)$record['t3ver_wsid'];
         $liveUid = (int)$record['t3ver_oid'] > 0 ? (int)$record['t3ver_oid'] : $uid;
         $languageId = (int)$record['sys_language_uid'];
@@ -128,18 +154,28 @@ final class DuplicateAnchorWarning
     }
 
     /**
+     * The record as the editor sees it: in a workspace the workspace version, if there is one.
+     *
      * @return array<string, mixed>|null
      */
-    private function fetchRecord(int $uid): ?array
+    private function fetchRecord(int $uid, int $workspaceId): ?array
     {
+        if ($uid <= 0) {
+            return null;
+        }
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable(AnchorField::TABLE);
-        $queryBuilder->getRestrictions()->removeAll();
-        $row = $queryBuilder->select('uid', 'pid', 'sys_language_uid', 't3ver_wsid', 't3ver_oid', 'deleted', AnchorField::NAME)
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        $queryBuilder->select('uid', 'pid', 'sys_language_uid', 't3ver_wsid', 't3ver_oid', AnchorField::NAME)
             ->from(AnchorField::TABLE)
-            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \TYPO3\CMS\Core\Database\Connection::PARAM_INT)))
-            ->executeQuery()
-            ->fetchAssociative();
-        return is_array($row) && (int)$row['deleted'] === 0 ? $row : null;
+            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)));
+        if ($workspaceId > 0) {
+            $queryBuilder->orWhere($queryBuilder->expr()->and(
+                $queryBuilder->expr()->eq('t3ver_oid', $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)),
+                $queryBuilder->expr()->eq('t3ver_wsid', $queryBuilder->createNamedParameter($workspaceId, Connection::PARAM_INT))
+            ))->orderBy('t3ver_wsid', 'DESC');
+        }
+        $row = $queryBuilder->setMaxResults(1)->executeQuery()->fetchAssociative();
+        return is_array($row) ? $row : null;
     }
 
     private function translate(string $key): string
