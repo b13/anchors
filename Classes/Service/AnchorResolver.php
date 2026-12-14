@@ -29,6 +29,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  * Finds the readable anchor of a content element as the frontend shows it
  * on its page: visible, in the current workspace, and in the language the
  * content of that page is rendered in.
+ *
+ * @internal used by the link rewrite of this extension, not part of its API
  */
 final class AnchorResolver
 {
