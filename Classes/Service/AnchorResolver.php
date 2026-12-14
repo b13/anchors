@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace B13\Anchors\Service;
 
+use B13\Anchors\Hooks\FlushLinkingPages;
 use TYPO3\CMS\Core\Cache\CacheDataCollector;
 use TYPO3\CMS\Core\Cache\CacheTag;
 use TYPO3\CMS\Core\Context\Context;
@@ -69,7 +70,7 @@ final class AnchorResolver
         $anchor = $this->findAnchor($uid, $page, $language, $uids);
         if ($cacheDataCollector !== null) {
             $cacheDataCollector->addCacheTags(...array_map(
-                static fn (int $uid): CacheTag => new CacheTag(AnchorField::TABLE . '_' . $uid),
+                static fn (int $uid): CacheTag => new CacheTag(FlushLinkingPages::tagFor($uid)),
                 array_values(array_unique($uids))
             ));
             $resolved[$key] = $anchor;

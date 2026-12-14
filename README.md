@@ -77,9 +77,12 @@ browser stores them) are rendered with the readable anchor the target page
 shows in the language it is rendered in. That follows the site, the
 translation, and the fallback type of the target page, not of the page that
 contains the link. Hidden elements, elements without an anchor, and elements
-the target page does not show in that language keep `#c123`. Pages with a
-rewritten link are tagged with the linked element, so they are rendered again
-when its anchor changes.
+the target page does not show in that language keep `#c123`. Pages with such
+a link are cached with the tag `tx_anchors_<uid>` of the linked element. The
+tag is flushed when the anchor, the visibility, the page, or the language of
+the element changes, and when it is deleted, moved, translated, or published
+from a workspace. Other changes to the element leave the linking pages in the
+cache.
 
 **Languages.** The anchor is stored per language. A translation takes over the
 anchor of the default language and follows it when it changes, until an
@@ -133,8 +136,8 @@ Grant the field to editor groups like any other excluded field
 - The default ids are rendered on empty `span` elements inside the element.
   CSS or JavaScript that targets `#c123` as the element itself needs the
   readable anchor instead.
-- A newly created translation of a linked element shows up in links on other
-  pages once their cache is flushed.
+- An element that becomes visible or invisible by its start or stop time shows
+  up in links on other pages once their cache expires or is flushed.
 
 ## Issues and Contributions
 
