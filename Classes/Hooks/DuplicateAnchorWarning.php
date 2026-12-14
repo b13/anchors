@@ -77,6 +77,11 @@ final class DuplicateAnchorWarning
         if ($table !== AnchorField::TABLE) {
             return;
         }
+        $isRelevantChange = array_intersect_key($fieldArray, self::RELEVANT_FIELDS) !== [];
+        if (!$isRelevantChange && !$this->hasSubmittedAnchor($dataHandler)) {
+            // Most saves have nothing to do with anchors, imports in particular: no query for those.
+            return;
+        }
         $uid = MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : (int)($dataHandler->substNEWwithIDs[$id] ?? 0);
         $record = $this->fetchRecord($uid, (int)$dataHandler->BE_USER->workspace);
         if ($record === null) {
@@ -87,7 +92,6 @@ final class DuplicateAnchorWarning
             ?? $dataHandler->datamap[$table][(int)$record['t3ver_oid']][AnchorField::NAME]
             ?? '';
         $submitted = is_scalar($submitted) ? trim((string)$submitted) : '';
-        $isRelevantChange = array_intersect_key($fieldArray, self::RELEVANT_FIELDS) !== [];
         if ((string)$record[AnchorField::NAME] === '' && $submitted !== '') {
             // Nothing usable was left of the input. Say so instead of silently saving an empty anchor.
             $this->report([sprintf($this->translate('warning.empty'), $submitted)], $record, $dataHandler);
@@ -113,6 +117,19 @@ final class DuplicateAnchorWarning
         if ($record !== null) {
             $this->report($this->findProblems($record), $record, $dataHandler);
         }
+    }
+
+    /**
+     * Whether any content element of this run was submitted with a non-empty anchor.
+     */
+    private function hasSubmittedAnchor(DataHandler $dataHandler): bool
+    {
+        foreach (array_column($dataHandler->datamap[AnchorField::TABLE] ?? [], AnchorField::NAME) as $submitted) {
+            if (is_scalar($submitted) && trim((string)$submitted) !== '') {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
