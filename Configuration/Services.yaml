@@ -6,6 +6,11 @@ services:
 
   B13\Anchors\:
     resource: '../Classes/*'
+    # Value objects and static helpers, never injected.
+    exclude:
+      - '../Classes/Configuration/*'
+      - '../Classes/Service/AnchorField.php'
+      - '../Classes/Service/ContentAnchor.php'
 
   B13\Anchors\Hooks\DuplicateAnchorWarning:
     public: true
