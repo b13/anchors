@@ -9,8 +9,15 @@ permissions:
   contents: read
 
 jobs:
+  # Never publish from a red commit: the full suite runs against the tagged
+  # commit first, and the upload below waits for it.
+  tests:
+    name: Tests
+    uses: ./.github/workflows/ci.yml
+
   publish:
     name: Publish new version to TER
+    needs: tests
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
 

@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
   workflow_dispatch:
+  # Lets the publish workflow run this suite against a tag before uploading.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   testsuite:
