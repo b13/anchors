@@ -290,6 +290,17 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function movingDoesNotRepeatWarningsAboutTheAnchorItself(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'footer']]]);
+        self::assertCount(1, $this->flashMessages(true));
+
+        $this->command(['tt_content' => [21 => ['move' => 1]]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
     public function movingToPageWithSameAnchorWarnsInWorkspace(): void
     {
         $this->save(['tt_content' => [14 => ['tx_anchors_anchor' => 'faq']]]);

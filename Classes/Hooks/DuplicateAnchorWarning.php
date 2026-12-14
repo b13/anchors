@@ -115,7 +115,8 @@ final class DuplicateAnchorWarning
         }
         $record = $this->fetchRecord((int)$id, (int)$dataHandler->BE_USER->workspace);
         if ($record !== null) {
-            $this->report($this->findProblems($record), $record, $dataHandler);
+            // The anchor itself did not change, so only a duplicate on the new page is news to the editor.
+            $this->report($this->findProblems($record, true), $record, $dataHandler);
         }
     }
 
@@ -136,7 +137,7 @@ final class DuplicateAnchorWarning
      * @param array<string, mixed> $record
      * @return list<string>
      */
-    private function findProblems(array $record): array
+    private function findProblems(array $record, bool $duplicatesOnly = false): array
     {
         $anchor = (string)$record[AnchorField::NAME];
         if ($anchor === '') {
@@ -148,14 +149,14 @@ final class DuplicateAnchorWarning
         $languageId = (int)$record['sys_language_uid'];
 
         $messages = [];
-        if ($this->normalizer->isDefaultId($anchor)) {
+        if (!$duplicatesOnly && $this->normalizer->isDefaultId($anchor)) {
             $messages[] = sprintf($this->translate('warning.defaultId'), $anchor);
         }
-        if (MathUtility::canBeInterpretedAsInteger($anchor)) {
+        if (!$duplicatesOnly && MathUtility::canBeInterpretedAsInteger($anchor)) {
             // typolink reads an integer fragment as a content element uid and links to "#c<uid>".
             $messages[] = sprintf($this->translate('warning.numeric'), $anchor);
         }
-        if (AnchorsConfiguration::fromExtensionConfiguration($this->extensionConfiguration)->isReserved($anchor)) {
+        if (!$duplicatesOnly && AnchorsConfiguration::fromExtensionConfiguration($this->extensionConfiguration)->isReserved($anchor)) {
             $messages[] = sprintf($this->translate('warning.reserved'), $anchor);
         }
         foreach ($this->conflictFinder->find((int)$record['pid'], $languageId, $workspaceId, $anchor, [$uid, $liveUid]) as $conflict) {
