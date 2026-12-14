@@ -22,4 +22,12 @@ final class LinkCacheTag
     {
         return 'tx_anchors_' . $uid;
     }
+
+    /**
+     * @param int $uid default language uid of the page the linked element is on
+     */
+    public static function forPage(int $uid): string
+    {
+        return 'tx_anchors_page_' . $uid;
+    }
 }

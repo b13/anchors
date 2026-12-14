@@ -27,6 +27,9 @@ use TYPO3\CMS\Core\Utility\MathUtility;
  * the element is shown, and its translations. Other changes to the element,
  * like a corrected typo, leave the linking pages in the cache.
  *
+ * The page the element is on counts as well: whether it is translated, and
+ * which translations are visible, decide on the language of the anchor.
+ *
  * The page cache only holds live pages. Changes in a workspace are left
  * alone until they are published.
  */
@@ -47,9 +50,27 @@ final class FlushLinkingPages
     ];
 
     /**
+     * Fields of the target page that decide on the language its content is shown in.
+     */
+    private const RELEVANT_PAGE_FIELDS = [
+        'hidden' => true,
+        'starttime' => true,
+        'endtime' => true,
+        'fe_group' => true,
+        'l18n_cfg' => true,
+        'sys_language_uid' => true,
+        'l10n_parent' => true,
+    ];
+
+    /**
      * Whatever these do to an element, links to it have to be looked at again.
      */
     private const RELEVANT_COMMANDS = ['move', 'delete', 'undelete', 'localize', 'copyToLanguage'];
+
+    /**
+     * Whatever these do to a page, links to its content have to be looked at again.
+     */
+    private const RELEVANT_PAGE_COMMANDS = ['delete', 'undelete', 'localize'];
 
     /**
      * Actions of the "version" command that bring a workspace version live.
@@ -76,11 +97,15 @@ final class FlushLinkingPages
      */
     public function processDatamap_afterDatabaseOperations(string $status, string $table, string|int $id, array $fieldArray, DataHandler $dataHandler): void
     {
-        if ($table !== AnchorField::TABLE || $this->isInWorkspace($dataHandler) || array_intersect_key($fieldArray, self::RELEVANT_FIELDS) === []) {
+        if ($this->isInWorkspace($dataHandler)) {
             return;
         }
         $uid = MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : (int)($dataHandler->substNEWwithIDs[$id] ?? 0);
-        $this->collect($uid, $dataHandler);
+        if ($table === AnchorField::TABLE && array_intersect_key($fieldArray, self::RELEVANT_FIELDS) !== []) {
+            $this->collect($uid, $dataHandler);
+        } elseif ($table === 'pages' && array_intersect_key($fieldArray, self::RELEVANT_PAGE_FIELDS) !== []) {
+            $this->collectPage($uid, $dataHandler);
+        }
     }
 
     public function processDatamap_afterAllOperations(DataHandler $dataHandler): void
@@ -90,18 +115,26 @@ final class FlushLinkingPages
 
     public function processCmdmap_postProcess(string $command, string $table, string|int $id, mixed $value, DataHandler $dataHandler): void
     {
-        if ($table !== AnchorField::TABLE) {
+        if ($table === AnchorField::TABLE) {
+            $commands = self::RELEVANT_COMMANDS;
+        } elseif ($table === 'pages') {
+            $commands = self::RELEVANT_PAGE_COMMANDS;
+        } else {
             return;
         }
         if ($command === 'version') {
             // The uid is the one of the live record, which now has the content of the version.
-            if (is_array($value) && in_array($value['action'] ?? '', self::PUBLISH_ACTIONS, true)) {
-                $this->collect((int)$id, $dataHandler);
-            }
+            $isRelevant = is_array($value) && in_array($value['action'] ?? '', self::PUBLISH_ACTIONS, true);
+        } else {
+            // In a workspace these commands only create or change versions.
+            $isRelevant = !$this->isInWorkspace($dataHandler) && in_array($command, $commands, true);
+        }
+        if (!$isRelevant) {
             return;
         }
-        // In a workspace these commands only create or change versions.
-        if (!$this->isInWorkspace($dataHandler) && in_array($command, self::RELEVANT_COMMANDS, true)) {
+        if ($table === 'pages') {
+            $this->collectPage((int)$id, $dataHandler);
+        } else {
             $this->collect((int)$id, $dataHandler);
         }
     }
@@ -120,19 +153,39 @@ final class FlushLinkingPages
         if ($uid <= 0) {
             return;
         }
+        $this->addTag(LinkCacheTag::forElement($uid), $dataHandler);
+        $l18nParent = $this->parentOf(AnchorField::TABLE, 'l18n_parent', $uid);
+        if ($l18nParent > 0) {
+            $this->addTag(LinkCacheTag::forElement($l18nParent), $dataHandler);
+        }
+    }
+
+    /**
+     * Links are tagged with the default language uid of the page.
+     */
+    private function collectPage(int $uid, DataHandler $dataHandler): void
+    {
+        if ($uid > 0) {
+            $this->addTag(LinkCacheTag::forPage($this->parentOf('pages', 'l10n_parent', $uid) ?: $uid), $dataHandler);
+        }
+    }
+
+    private function addTag(string $tag, DataHandler $dataHandler): void
+    {
         $tags = $this->tags[$dataHandler] ?? [];
-        $tags[LinkCacheTag::forElement($uid)] = true;
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(AnchorField::TABLE);
+        $tags[$tag] = true;
+        $this->tags[$dataHandler] = $tags;
+    }
+
+    private function parentOf(string $table, string $field, int $uid): int
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable($table);
         $queryBuilder->getRestrictions()->removeAll();
-        $l18nParent = (int)$queryBuilder->select('l18n_parent')
-            ->from(AnchorField::TABLE)
+        return (int)$queryBuilder->select($field)
+            ->from($table)
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)))
             ->executeQuery()
             ->fetchOne();
-        if ($l18nParent > 0) {
-            $tags[LinkCacheTag::forElement($l18nParent)] = true;
-        }
-        $this->tags[$dataHandler] = $tags;
     }
 
     private function isInWorkspace(DataHandler $dataHandler): bool

@@ -47,7 +47,7 @@ final class RewriteContentElementFragmentTest extends FunctionalTestCase
         $cacheDataCollector = new CacheDataCollector();
 
         self::assertSame('hreflang-de', $this->rewrite('c10', $this->createRequest(1, $cacheDataCollector)));
-        self::assertSame(['tx_anchors_10', 'tx_anchors_11'], $this->tagNames($cacheDataCollector));
+        self::assertSame(['tx_anchors_10', 'tx_anchors_11', 'tx_anchors_page_1'], $this->tagNames($cacheDataCollector));
     }
 
     #[Test]
@@ -56,7 +56,7 @@ final class RewriteContentElementFragmentTest extends FunctionalTestCase
         $cacheDataCollector = new CacheDataCollector();
 
         self::assertSame('hreflang', $this->rewrite('c11', $this->createRequest(0, $cacheDataCollector)));
-        self::assertSame(['tx_anchors_10', 'tx_anchors_11'], $this->tagNames($cacheDataCollector));
+        self::assertSame(['tx_anchors_10', 'tx_anchors_11', 'tx_anchors_page_1'], $this->tagNames($cacheDataCollector));
     }
 
     #[Test]
@@ -65,7 +65,7 @@ final class RewriteContentElementFragmentTest extends FunctionalTestCase
         $cacheDataCollector = new CacheDataCollector();
 
         self::assertSame('c40', $this->rewrite('c40', $this->createRequest(0, $cacheDataCollector)));
-        self::assertSame(['tx_anchors_40'], $this->tagNames($cacheDataCollector));
+        self::assertSame(['tx_anchors_40', 'tx_anchors_page_1'], $this->tagNames($cacheDataCollector));
     }
 
     #[Test]
@@ -75,7 +75,7 @@ final class RewriteContentElementFragmentTest extends FunctionalTestCase
         $cacheDataCollector = new CacheDataCollector();
 
         self::assertSame('c10', $this->rewrite('c10', $this->createRequest(0, $cacheDataCollector)));
-        self::assertSame(['tx_anchors_10'], $this->tagNames($cacheDataCollector));
+        self::assertSame(['tx_anchors_10', 'tx_anchors_page_1'], $this->tagNames($cacheDataCollector));
     }
 
     #[Test]
@@ -110,7 +110,7 @@ final class RewriteContentElementFragmentTest extends FunctionalTestCase
 
         $cacheDataCollector = new CacheDataCollector();
         self::assertSame('renamed', $this->rewrite('c10', $this->createRequest(1, $cacheDataCollector)));
-        self::assertSame(['tx_anchors_10', 'tx_anchors_11'], $this->tagNames($cacheDataCollector));
+        self::assertSame(['tx_anchors_10', 'tx_anchors_11', 'tx_anchors_page_1'], $this->tagNames($cacheDataCollector));
         self::assertSame('renamed', $this->rewrite('c10', $this->createRequest(1, null)));
     }
 

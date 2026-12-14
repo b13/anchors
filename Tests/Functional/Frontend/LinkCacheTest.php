@@ -12,9 +12,11 @@ declare(strict_types=1);
 
 namespace B13\Anchors\Tests\Functional\Frontend;
 
+use B13\Anchors\Service\LinkCacheTag;
 use B13\Anchors\Tests\Functional\SiteTrait;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
+use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
@@ -211,13 +213,60 @@ final class LinkCacheTest extends FunctionalTestCase
         self::assertNotContains('/de/#plain', $links);
     }
 
+    #[Test]
+    public function newTranslationOfTheTargetPageUpdatesCachedPagesThatLinkToIt(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/Frontend/link_target_page.csv');
+        // The target page is not translated yet, and German has no fallback language: the link keeps the default id.
+        self::assertContains('c80', $this->fragments());
+
+        $this->command(['pages' => [8 => ['localize' => 1]]]);
+        $queryBuilder = $this->getConnectionPool()->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->removeAll();
+        $translation = $queryBuilder->select('uid', 'hidden')->from('pages')
+            ->where($queryBuilder->expr()->eq('l10n_parent', 8))
+            ->executeQuery()
+            ->fetchAssociative();
+        self::assertIsArray($translation);
+        // A new page translation starts hidden, the editor makes it visible when it is done.
+        self::assertSame(1, (int)$translation['hidden']);
+        self::assertContains('c80', $this->fragments());
+        $this->saveRecords('pages', [(int)$translation['uid'] => ['hidden' => 0]]);
+
+        $fragments = $this->fragments();
+        self::assertContains('ziel', $fragments);
+        self::assertNotContains('c80', $fragments);
+    }
+
+    #[Test]
+    public function onlyChangesThatDecideOnTheLanguageOfTheTargetPageFlushItsTag(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/Frontend/link_target_page.csv');
+        $cache = $this->get(CacheManager::class)->getCache('pages');
+        $cache->set('probe', 'x', [LinkCacheTag::forPage(8)]);
+
+        $this->saveRecords('pages', [8 => ['title' => 'Renamed']]);
+        self::assertTrue($cache->has('probe'));
+
+        $this->saveRecords('pages', [8 => ['l18n_cfg' => 2]]);
+        self::assertFalse($cache->has('probe'));
+    }
+
     /**
      * @param array<int|string, array<string, mixed>> $contentElements
      */
     private function save(array $contentElements): void
     {
+        $this->saveRecords('tt_content', $contentElements);
+    }
+
+    /**
+     * @param array<int|string, array<string, mixed>> $records
+     */
+    private function saveRecords(string $table, array $records): void
+    {
         $dataHandler = $this->get(DataHandler::class);
-        $dataHandler->start(['tt_content' => $contentElements], []);
+        $dataHandler->start([$table => $records], []);
         $dataHandler->process_datamap();
         self::assertSame([], $dataHandler->errorLog);
     }
@@ -263,6 +312,14 @@ final class LinkCacheTest extends FunctionalTestCase
         return (int)$this->getConnectionPool()->getConnectionForTable('tt_content')
             ->select(['uid'], 'tt_content', ['t3ver_oid' => $uid, 't3ver_wsid' => 1])
             ->fetchOne();
+    }
+
+    /**
+     * @return list<string> the fragments of all links on the page, without "#"
+     */
+    private function fragments(): array
+    {
+        return array_map(static fn (string $link): string => substr($link, strpos($link, '#') + 1), $this->fragmentLinks());
     }
 
     /**
