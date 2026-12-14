@@ -147,7 +147,8 @@ final class DuplicateAnchorWarning
                 $this->translate('warning.duplicate'),
                 $anchor,
                 $header !== '' ? $header : $this->translate('warning.noHeader'),
-                (int)$conflict['uid']
+                // The uid the editor knows, not the one of the workspace version.
+                (int)$conflict['t3ver_oid'] ?: (int)$conflict['uid']
             );
         }
         return $messages;

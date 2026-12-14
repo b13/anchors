@@ -320,6 +320,19 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function warningNamesTheLiveUidOfWorkspaceVersion(): void
+    {
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $this->save(['tt_content' => [20 => ['header' => 'FAQ changed']]]);
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('"FAQ changed" [20]', $messages[0]);
+    }
+
+    #[Test]
     public function workspaceVersionWithOtherAnchorDoesNotCountInWorkspace(): void
     {
         $GLOBALS['BE_USER']->setWorkspace(1);
