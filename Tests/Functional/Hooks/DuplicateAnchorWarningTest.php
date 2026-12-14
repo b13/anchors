@@ -249,6 +249,25 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function copyingWithinThePageWarns(): void
+    {
+        $this->command(['tt_content' => [20 => ['copy' => -20]]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('#faq', $messages[0]);
+        self::assertStringContainsString('[20]', $messages[0]);
+    }
+
+    #[Test]
+    public function copyingToPageWithoutSameAnchorDoesNotWarn(): void
+    {
+        $this->command(['tt_content' => [20 => ['copy' => 1]]]);
+
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
     public function movingToPageWithSameAnchorWarns(): void
     {
         $this->save(['tt_content' => [14 => ['tx_anchors_anchor' => 'faq']]]);

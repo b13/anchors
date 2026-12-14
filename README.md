@@ -96,10 +96,11 @@ look like a default id (`c99`), reserved ids, plain numbers (TYPO3 links
 empty.
 
 An element is checked when its anchor, page, or language is saved, when it is
-moved, and when it is restored from the recycler. Hidden elements count,
-because they will be shown later. Publishing a workspace is not checked. On
-the command line, in the scheduler, and in imports the warning goes to the
-system log instead.
+copied or moved, and when it is restored from the recycler. A copy keeps the
+anchor of the original, so copying an element within its page always warns.
+Hidden elements count, because they will be shown later. Publishing a
+workspace is not checked. On the command line, in the scheduler, and in
+imports the warning goes to the system log instead.
 
 ## Configuration
 
