@@ -130,14 +130,7 @@ final class LinkCacheTest extends FunctionalTestCase
     #[Test]
     public function newTranslationUpdatesCachedPagesThatLinkToTheElement(): void
     {
-        $this->getConnectionPool()->getConnectionForTable('tt_content')->insert('tt_content', [
-            'uid' => 31,
-            'pid' => 3,
-            'CType' => 'text',
-            'header' => 'Link to the German page',
-            'bodytext' => '<p><a href="t3://page?uid=1&amp;L=1#14">German</a></p>',
-            'sorting' => 30,
-        ]);
+        $this->addLinkToGermanPage();
         // Not translated yet: the German page shows the default language element.
         self::assertContains('/de/#plain', $this->fragmentLinks());
 
@@ -160,8 +153,11 @@ final class LinkCacheTest extends FunctionalTestCase
     public function publishingFromWorkspaceUpdatesCachedPagesThatLinkToTheElement(): void
     {
         self::assertContains('/#hreflang', $this->fragmentLinks());
+        $this->changeWithoutFlushing(10, 'not-flushed');
         $GLOBALS['BE_USER']->setWorkspace(1);
+
         $this->save([10 => ['tx_anchors_anchor' => 'draft']]);
+        // Live has not changed, so the live page stays in the cache.
         self::assertContains('/#hreflang', $this->fragmentLinks());
 
         $this->command(['tt_content' => [10 => ['version' => ['action' => 'publish', 'swapWith' => $this->versionOf(10)]]]]);
@@ -169,6 +165,50 @@ final class LinkCacheTest extends FunctionalTestCase
         $links = $this->fragmentLinks();
         self::assertContains('/#draft', $links);
         self::assertNotContains('/#hreflang', $links);
+    }
+
+    #[Test]
+    public function deletingInWorkspaceUpdatesCachedPagesOnlyWhenPublished(): void
+    {
+        self::assertContains('/#plain', $this->fragmentLinks());
+        $this->changeWithoutFlushing(14, 'not-flushed');
+        $GLOBALS['BE_USER']->setWorkspace(1);
+
+        $this->command(['tt_content' => [14 => ['delete' => 1]]]);
+        self::assertContains('/#plain', $this->fragmentLinks());
+
+        $this->command(['tt_content' => [14 => ['version' => ['action' => 'publish', 'swapWith' => $this->versionOf(14)]]]]);
+
+        $links = $this->fragmentLinks();
+        self::assertContains('/#c14', $links);
+        self::assertNotContains('/#plain', $links);
+    }
+
+    #[Test]
+    public function publishingNewTranslationUpdatesCachedPagesThatLinkToTheElement(): void
+    {
+        $this->addLinkToGermanPage();
+        self::assertContains('/de/#plain', $this->fragmentLinks());
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $this->save(['NEW1' => [
+            'pid' => 1,
+            'CType' => 'text',
+            'header' => 'Plain DE',
+            'sys_language_uid' => 1,
+            'l18n_parent' => 14,
+            'l10n_state' => ['tx_anchors_anchor' => 'custom'],
+            'tx_anchors_anchor' => 'einfach',
+        ]]);
+        self::assertContains('/de/#plain', $this->fragmentLinks());
+
+        $translationUid = (int)$this->getConnectionPool()->getConnectionForTable('tt_content')
+            ->select(['uid'], 'tt_content', ['l18n_parent' => 14, 't3ver_wsid' => 1])
+            ->fetchOne();
+        $this->command(['tt_content' => [$translationUid => ['version' => ['action' => 'publish', 'swapWith' => $translationUid]]]]);
+
+        $links = $this->fragmentLinks();
+        self::assertContains('/de/#einfach', $links);
+        self::assertNotContains('/de/#plain', $links);
     }
 
     /**
@@ -191,6 +231,21 @@ final class LinkCacheTest extends FunctionalTestCase
         $dataHandler->start([], $commands);
         $dataHandler->process_cmdmap();
         self::assertSame([], $dataHandler->errorLog);
+    }
+
+    /**
+     * A link from the English page /other to element 14 on the German page.
+     */
+    private function addLinkToGermanPage(): void
+    {
+        $this->getConnectionPool()->getConnectionForTable('tt_content')->insert('tt_content', [
+            'uid' => 31,
+            'pid' => 3,
+            'CType' => 'text',
+            'header' => 'Link to the German page',
+            'bodytext' => '<p><a href="t3://page?uid=1&amp;L=1#14">German</a></p>',
+            'sorting' => 30,
+        ]);
     }
 
     /**

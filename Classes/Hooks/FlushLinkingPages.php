@@ -26,6 +26,9 @@ use TYPO3\CMS\Core\Utility\MathUtility;
  * something changes that the link depends on: the anchor, whether and where
  * the element is shown, and its translations. Other changes to the element,
  * like a corrected typo, leave the linking pages in the cache.
+ *
+ * The page cache only holds live pages. Changes in a workspace are left
+ * alone until they are published.
  */
 final class FlushLinkingPages
 {
@@ -46,7 +49,12 @@ final class FlushLinkingPages
     /**
      * Whatever these do to an element, links to it have to be looked at again.
      */
-    private const RELEVANT_COMMANDS = ['move', 'delete', 'undelete', 'localize', 'copyToLanguage', 'version'];
+    private const RELEVANT_COMMANDS = ['move', 'delete', 'undelete', 'localize', 'copyToLanguage'];
+
+    /**
+     * Actions of the "version" command that bring a workspace version live.
+     */
+    private const PUBLISH_ACTIONS = ['swap', 'publish'];
 
     /**
      * Tags to flush, per DataHandler run. This hook is a shared service,
@@ -68,7 +76,7 @@ final class FlushLinkingPages
      */
     public function processDatamap_afterDatabaseOperations(string $status, string $table, string|int $id, array $fieldArray, DataHandler $dataHandler): void
     {
-        if ($table !== AnchorField::TABLE || array_intersect_key($fieldArray, self::RELEVANT_FIELDS) === []) {
+        if ($table !== AnchorField::TABLE || $this->isInWorkspace($dataHandler) || array_intersect_key($fieldArray, self::RELEVANT_FIELDS) === []) {
             return;
         }
         $uid = MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : (int)($dataHandler->substNEWwithIDs[$id] ?? 0);
@@ -82,7 +90,18 @@ final class FlushLinkingPages
 
     public function processCmdmap_postProcess(string $command, string $table, string|int $id, mixed $value, DataHandler $dataHandler): void
     {
-        if ($table === AnchorField::TABLE && in_array($command, self::RELEVANT_COMMANDS, true)) {
+        if ($table !== AnchorField::TABLE) {
+            return;
+        }
+        if ($command === 'version') {
+            // The uid is the one of the live record, which now has the content of the version.
+            if (is_array($value) && in_array($value['action'] ?? '', self::PUBLISH_ACTIONS, true)) {
+                $this->collect((int)$id, $dataHandler);
+            }
+            return;
+        }
+        // In a workspace these commands only create or change versions.
+        if (!$this->isInWorkspace($dataHandler) && in_array($command, self::RELEVANT_COMMANDS, true)) {
             $this->collect((int)$id, $dataHandler);
         }
     }
@@ -94,8 +113,7 @@ final class FlushLinkingPages
 
     /**
      * Links carry the uid of the default language element or of a
-     * translation, and they are resolved through both. In a workspace the
-     * change is made to a version of the element the links point to.
+     * translation, and they are resolved through both.
      */
     private function collect(int $uid, DataHandler $dataHandler): void
     {
@@ -106,19 +124,20 @@ final class FlushLinkingPages
         $tags[LinkCacheTag::forElement($uid)] = true;
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable(AnchorField::TABLE);
         $queryBuilder->getRestrictions()->removeAll();
-        $row = $queryBuilder->select('l18n_parent', 't3ver_oid')
+        $l18nParent = (int)$queryBuilder->select('l18n_parent')
             ->from(AnchorField::TABLE)
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)))
             ->executeQuery()
-            ->fetchAssociative();
-        if (is_array($row)) {
-            foreach (['l18n_parent', 't3ver_oid'] as $field) {
-                if ((int)$row[$field] > 0) {
-                    $tags[LinkCacheTag::forElement((int)$row[$field])] = true;
-                }
-            }
+            ->fetchOne();
+        if ($l18nParent > 0) {
+            $tags[LinkCacheTag::forElement($l18nParent)] = true;
         }
         $this->tags[$dataHandler] = $tags;
+    }
+
+    private function isInWorkspace(DataHandler $dataHandler): bool
+    {
+        return (int)$dataHandler->BE_USER->workspace > 0;
     }
 
     private function flush(DataHandler $dataHandler): void
