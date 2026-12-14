@@ -16,13 +16,18 @@ use B13\Anchors\Configuration\AnchorsConfiguration;
 use B13\Anchors\Service\AnchorConflictFinder;
 use B13\Anchors\Service\AnchorField;
 use B13\Anchors\Service\AnchorNormalizer;
+use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Core\Environment;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
+use TYPO3\CMS\Core\Http\ApplicationType;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Messaging\FlashMessage;
 use TYPO3\CMS\Core\Messaging\FlashMessageService;
+use TYPO3\CMS\Core\SysLog\Action\Database as DatabaseAction;
+use TYPO3\CMS\Core\SysLog\Error as SystemLogErrorClassification;
 use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 use TYPO3\CMS\Core\Utility\MathUtility;
 
@@ -95,10 +100,26 @@ final class DuplicateAnchorWarning
                 continue;
             }
             $this->reported[$key] = true;
+            $this->report($message, $liveUid, (int)$record['pid'], $dataHandler);
+        }
+    }
+
+    /**
+     * Flash messages are stored in the user session, which only exists in a
+     * backend web request. Console commands, the scheduler and imports get a
+     * log entry instead. It is a plain message, so it does not count as an
+     * error of the DataHandler run.
+     */
+    private function report(string $message, int $uid, int $pid, DataHandler $dataHandler): void
+    {
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        if (!Environment::isCli() && $request instanceof ServerRequestInterface && ApplicationType::fromRequest($request)->isBackend()) {
             $this->flashMessageService->getMessageQueueByIdentifier()->enqueue(
                 new FlashMessage($message, $this->translate('warning.title'), ContextualFeedbackSeverity::WARNING, true)
             );
+            return;
         }
+        $dataHandler->log(AnchorField::TABLE, $uid, DatabaseAction::CHECK, null, SystemLogErrorClassification::MESSAGE, $message, null, [], $pid);
     }
 
     /**

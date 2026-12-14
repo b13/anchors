@@ -14,10 +14,15 @@ namespace B13\Anchors\Tests\Functional\Hooks;
 
 use B13\Anchors\Tests\Functional\SiteTrait;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Authentication\CommandLineUserAuthentication;
+use TYPO3\CMS\Core\Core\Environment;
+use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
+use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Messaging\FlashMessageService;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 final class DuplicateAnchorWarningTest extends FunctionalTestCase
@@ -48,7 +53,35 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
         $this->writeSiteConfiguration();
         $backendUser = $this->setUpBackendUser(1);
         $GLOBALS['LANG'] = $this->get(LanguageServiceFactory::class)->createFromUserPreferences($backendUser);
+        $this->simulateBackendWebRequest();
         $this->flashMessages(true);
+    }
+
+    #[Test]
+    public function commandLineUserGetsLogEntryInsteadOfFlashMessage(): void
+    {
+        $this->simulateCommandLine();
+        $GLOBALS['BE_USER'] = GeneralUtility::makeInstance(CommandLineUserAuthentication::class);
+        $GLOBALS['BE_USER']->authenticate();
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertSame('faq', $this->anchorOf(21));
+        self::assertSame([], $this->flashMessages());
+        $logEntries = $this->logEntries();
+        self::assertCount(1, $logEntries);
+        self::assertStringContainsString('#faq', $logEntries[0]);
+    }
+
+    #[Test]
+    public function backendUserOnCommandLineGetsLogEntryInsteadOfFlashMessage(): void
+    {
+        $this->simulateCommandLine();
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertSame([], $this->flashMessages());
+        self::assertCount(1, $this->logEntries());
     }
 
     #[Test]
@@ -190,6 +223,48 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
         $dataHandler->start($data, []);
         $dataHandler->process_datamap();
         self::assertSame([], $dataHandler->errorLog);
+    }
+
+    /**
+     * Functional tests run on the command line. Warnings are only shown as
+     * flash messages in a backend web request.
+     */
+    private function simulateBackendWebRequest(): void
+    {
+        $this->initializeEnvironment(false);
+        $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://example.com/typo3/'))
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
+    }
+
+    private function simulateCommandLine(): void
+    {
+        $this->initializeEnvironment(true);
+        unset($GLOBALS['TYPO3_REQUEST']);
+    }
+
+    private function initializeEnvironment(bool $cli): void
+    {
+        Environment::initialize(
+            Environment::getContext(),
+            $cli,
+            Environment::isComposerMode(),
+            Environment::getProjectPath(),
+            Environment::getPublicPath(),
+            Environment::getVarPath(),
+            Environment::getConfigPath(),
+            Environment::getCurrentScript(),
+            Environment::isWindows() ? 'WINDOWS' : 'UNIX'
+        );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function logEntries(): array
+    {
+        $rows = $this->get(ConnectionPool::class)->getConnectionForTable('sys_log')
+            ->select(['details'], 'sys_log', ['tablename' => 'tt_content', 'action' => 5])->fetchAllAssociative();
+        return array_map(static fn (array $row): string => (string)$row['details'], $rows);
     }
 
     private function anchorOf(int $uid): string
