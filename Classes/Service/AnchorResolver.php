@@ -32,10 +32,19 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
  */
 final class AnchorResolver
 {
+    /**
+     * Results per frontend request. The collector lives exactly as long as
+     * the request, so nothing is carried over to a request with other data.
+     *
+     * @var \WeakMap<CacheDataCollector, array<string, string|null>>
+     */
+    private \WeakMap $resolved;
+
     public function __construct(
         private readonly ConnectionPool $connectionPool,
         private readonly Context $context,
     ) {
+        $this->resolved = new \WeakMap();
     }
 
     /**
@@ -47,13 +56,23 @@ final class AnchorResolver
      */
     public function resolveForPage(int $uid, array $page, SiteLanguage $language, ?CacheDataCollector $cacheDataCollector = null): ?string
     {
+        // The page decides on the site, and together with the language on the content language.
+        $key = implode('|', [$uid, (int)($page['uid'] ?? 0), $language->getLanguageId(), (int)$this->context->getPropertyFromAspect('workspace', 'id', 0)]);
+        $resolved = $cacheDataCollector !== null ? ($this->resolved[$cacheDataCollector] ?? []) : [];
+        if (array_key_exists($key, $resolved)) {
+            return $resolved[$key];
+        }
         // The requested uid is tagged even if nothing is found, so that an anchor set later is picked up.
         $uids = [$uid];
         $anchor = $this->findAnchor($uid, $page, $language, $uids);
-        $cacheDataCollector?->addCacheTags(...array_map(
-            static fn (int $uid): CacheTag => new CacheTag(AnchorField::TABLE . '_' . $uid),
-            array_values(array_unique($uids))
-        ));
+        if ($cacheDataCollector !== null) {
+            $cacheDataCollector->addCacheTags(...array_map(
+                static fn (int $uid): CacheTag => new CacheTag(AnchorField::TABLE . '_' . $uid),
+                array_values(array_unique($uids))
+            ));
+            $resolved[$key] = $anchor;
+            $this->resolved[$cacheDataCollector] = $resolved;
+        }
         return $anchor;
     }
 

@@ -85,6 +85,36 @@ final class RewriteContentElementFragmentTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function lookupIsDoneOncePerRequest(): void
+    {
+        $request = $this->createRequest(1, new CacheDataCollector());
+        $connection = $this->get(ConnectionPool::class)->getConnectionForTable('tt_content');
+
+        self::assertSame('hreflang-de', $this->rewrite('c10', $request));
+        self::assertSame('c40', $this->rewrite('c40', $request));
+        $connection->update('tt_content', ['tx_anchors_anchor' => 'renamed'], ['uid' => 11]);
+        $connection->update('tt_content', ['tx_anchors_anchor' => 'links'], ['uid' => 41]);
+
+        self::assertSame('hreflang-de', $this->rewrite('c10', $request));
+        self::assertSame('c40', $this->rewrite('c40', $request));
+    }
+
+    #[Test]
+    public function lookupIsNotSharedBetweenRequests(): void
+    {
+        $connection = $this->get(ConnectionPool::class)->getConnectionForTable('tt_content');
+
+        self::assertSame('hreflang-de', $this->rewrite('c10', $this->createRequest(1, new CacheDataCollector())));
+        self::assertSame('hreflang', $this->rewrite('c10', $this->createRequest(0, new CacheDataCollector())));
+        $connection->update('tt_content', ['tx_anchors_anchor' => 'renamed'], ['uid' => 11]);
+
+        $cacheDataCollector = new CacheDataCollector();
+        self::assertSame('renamed', $this->rewrite('c10', $this->createRequest(1, $cacheDataCollector)));
+        self::assertSame(['tt_content_10', 'tt_content_11'], $this->tagNames($cacheDataCollector));
+        self::assertSame('renamed', $this->rewrite('c10', $this->createRequest(1, null)));
+    }
+
+    #[Test]
     public function otherFragmentsAreNeitherRewrittenNorTagged(): void
     {
         $cacheDataCollector = new CacheDataCollector();
