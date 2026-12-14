@@ -144,25 +144,26 @@ final class AnchorResolver
         if ((new PageTranslationVisibility((int)($page['l18n_cfg'] ?? 0)))->shouldHideTranslationIfNoTranslatedRecordExists()) {
             return null;
         }
-        switch ($languageAspect->getLegacyLanguageMode()) {
-            case 'strict':
-                return null;
-            case 'content_fallback':
-                foreach ($languageAspect->getFallbackChain() as $fallback) {
-                    if ($fallback === '0' || $fallback === 0 || $fallback === '') {
-                        return new LanguageAspect($languageAspect->getId(), 0, $languageAspect->getOverlayType(), $languageAspect->getFallbackChain());
-                    }
-                    if (is_numeric($fallback) && $overlaidLanguageId === (int)$fallback) {
-                        return new LanguageAspect($languageAspect->getId(), (int)$fallback, $languageAspect->getOverlayType(), $languageAspect->getFallbackChain());
-                    }
-                    if ($fallback === 'pageNotFound') {
-                        return null;
-                    }
-                }
-                return $languageAspect;
-            default:
-                return new LanguageAspect(0, 0, $languageAspect->getOverlayType(), $languageAspect->getFallbackChain());
+        $fallbackChain = $languageAspect->getFallbackChain();
+        if ($fallbackChain === []) {
+            // Strict mode
+            return null;
         }
+        if ($fallbackChain === ['off']) {
+            return new LanguageAspect(0, 0, $languageAspect->getOverlayType(), $fallbackChain);
+        }
+        foreach ($fallbackChain as $fallback) {
+            if ($fallback === '0' || $fallback === 0 || $fallback === '') {
+                return new LanguageAspect($languageAspect->getId(), 0, $languageAspect->getOverlayType(), $fallbackChain);
+            }
+            if (is_numeric($fallback) && $overlaidLanguageId === (int)$fallback) {
+                return new LanguageAspect($languageAspect->getId(), (int)$fallback, $languageAspect->getOverlayType(), $fallbackChain);
+            }
+            if ($fallback === 'pageNotFound') {
+                return null;
+            }
+        }
+        return $languageAspect;
     }
 
     /**
