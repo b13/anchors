@@ -43,9 +43,12 @@ final class DuplicateAnchorWarning
     private const LLL = 'LLL:EXT:anchors/Resources/Private/Language/locallang.xlf:';
 
     /**
-     * @var array<string, true>
+     * Messages already reported, per DataHandler run. This hook is a shared
+     * service, so the state must not outlive the run.
+     *
+     * @var \WeakMap<DataHandler, array<string, true>>
      */
-    private array $reported = [];
+    private \WeakMap $reported;
 
     public function __construct(
         private readonly AnchorConflictFinder $conflictFinder,
@@ -55,6 +58,7 @@ final class DuplicateAnchorWarning
         private readonly ExtensionConfiguration $extensionConfiguration,
         private readonly LanguageServiceFactory $languageServiceFactory,
     ) {
+        $this->reported = new \WeakMap();
     }
 
     /**
@@ -94,14 +98,15 @@ final class DuplicateAnchorWarning
                 (int)$conflict['uid']
             );
         }
+        $reported = $this->reported[$dataHandler] ?? [];
         foreach ($messages as $message) {
-            $key = $liveUid . '|' . $languageId . '|' . $message;
-            if (isset($this->reported[$key])) {
+            if (isset($reported[$message])) {
                 continue;
             }
-            $this->reported[$key] = true;
+            $reported[$message] = true;
             $this->report($message, $liveUid, (int)$record['pid'], $dataHandler);
         }
+        $this->reported[$dataHandler] = $reported;
     }
 
     /**

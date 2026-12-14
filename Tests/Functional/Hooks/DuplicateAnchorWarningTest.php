@@ -106,6 +106,29 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function sameWarningIsShownAgainInLaterRun(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+        self::assertCount(1, $this->flashMessages(true));
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq-2']]]);
+        self::assertSame([], $this->flashMessages(true));
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function synchronizedTranslationDoesNotRepeatTheWarning(): void
+    {
+        // Record 11 is the translation of 10 and follows its parent.
+        $this->save(['tt_content' => [10 => ['tx_anchors_anchor' => 'footer']]]);
+
+        self::assertSame('footer', $this->anchorOf(11));
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
     public function sameAnchorInOtherLanguageDoesNotWarn(): void
     {
         $this->save(['tt_content' => [22 => ['tx_anchors_anchor' => 'faq']]]);
