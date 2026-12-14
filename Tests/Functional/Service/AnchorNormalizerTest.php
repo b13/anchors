@@ -33,9 +33,20 @@ final class AnchorNormalizerTest extends FunctionalTestCase
         yield 'underscore kept' => ['step_1', 'step_1'];
         yield 'repeated dashes' => ['a -- b', 'a-b'];
         yield 'trim dashes' => ['-a-', 'a'];
-        yield 'markup' => ['<b>Bold</b> move', 'bold-move'];
+        yield 'less than' => ['price <100', 'price-100'];
+        yield 'greater than' => ['a>b', 'a-b'];
+        yield 'ampersand' => ['a&b', 'a-b'];
+        yield 'entity' => ['a&amp;b', 'a-b'];
+        yield 'entity for markup character' => ['price &lt;100', 'price-100'];
+        yield 'entity for umlaut' => ['&Uuml;ber uns', 'ueber-uns'];
+        yield 'non-breaking space entity' => ['our&nbsp;team', 'our-team'];
+        yield 'markup is not removed, only its brackets' => ['<b>Bold</b> move', 'b-bold-b-move'];
+        yield 'digits only' => ['2024', '2024'];
+        yield 'leading digits' => ['123abc', '123abc'];
         yield 'empty' => ['   ', ''];
         yield 'only symbols' => ['!!!', ''];
+        yield 'only markup characters' => ['<&>', ''];
+        yield 'no latin transliteration' => ['日本語', ''];
     }
 
     #[Test]

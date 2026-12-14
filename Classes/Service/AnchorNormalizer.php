@@ -29,10 +29,11 @@ final class AnchorNormalizer
 
     public function normalize(string $value): string
     {
-        $value = trim(strip_tags($value));
-        $value = ltrim($value, '#');
+        // Entities first, so "a&amp;b" is read as "a&b". Markup characters then only separate words.
+        $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $value = ltrim(trim($value), '#');
         $value = mb_strtolower($value, 'utf-8');
-        $value = (string)preg_replace('/[\s\x{00A0}\/\\\\.:]+/u', '-', $value);
+        $value = (string)preg_replace('/[\s\x{00A0}\/\\\\.:<>&]+/u', '-', $value);
         $value = $this->charsetConverter->utf8_char_mapping($value);
         $value = strtolower($value);
         $value = (string)preg_replace('/[^a-z0-9_-]/', '', $value);
