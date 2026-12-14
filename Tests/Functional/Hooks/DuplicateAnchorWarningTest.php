@@ -86,6 +86,20 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function logEntryKeepsPercentSignsOfTheMessage(): void
+    {
+        $this->simulateCommandLine();
+        $this->save(['tt_content' => [20 => ['header' => '100% %s sure']]]);
+
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'faq']]]);
+
+        $logEntries = $this->logEntries();
+        self::assertCount(1, $logEntries);
+        // The log module renders the text as a format string.
+        self::assertStringContainsString('"100% %s sure"', sprintf($logEntries[0]));
+    }
+
+    #[Test]
     public function valueIsNormalizedOnSave(): void
     {
         $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'Über uns!']]]);
