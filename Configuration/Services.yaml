@@ -11,6 +11,7 @@ services:
       - '../Classes/Configuration/*'
       - '../Classes/Service/AnchorField.php'
       - '../Classes/Service/ContentAnchor.php'
+      - '../Classes/Service/LinkCacheTag.php'
 
   B13\Anchors\Hooks\DuplicateAnchorWarning:
     public: true

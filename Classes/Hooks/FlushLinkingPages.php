@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace B13\Anchors\Hooks;
 
 use B13\Anchors\Service\AnchorField;
+use B13\Anchors\Service\LinkCacheTag;
 use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
@@ -62,11 +63,6 @@ final class FlushLinkingPages
         $this->tags = new \WeakMap();
     }
 
-    public static function tagFor(int $uid): string
-    {
-        return 'tx_anchors_' . $uid;
-    }
-
     /**
      * @param array<string, mixed> $fieldArray
      */
@@ -107,7 +103,7 @@ final class FlushLinkingPages
             return;
         }
         $tags = $this->tags[$dataHandler] ?? [];
-        $tags[self::tagFor($uid)] = true;
+        $tags[LinkCacheTag::forElement($uid)] = true;
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable(AnchorField::TABLE);
         $queryBuilder->getRestrictions()->removeAll();
         $row = $queryBuilder->select('l18n_parent', 't3ver_oid')
@@ -118,7 +114,7 @@ final class FlushLinkingPages
         if (is_array($row)) {
             foreach (['l18n_parent', 't3ver_oid'] as $field) {
                 if ((int)$row[$field] > 0) {
-                    $tags[self::tagFor((int)$row[$field])] = true;
+                    $tags[LinkCacheTag::forElement((int)$row[$field])] = true;
                 }
             }
         }
