@@ -12,6 +12,8 @@ declare(strict_types=1);
 
 namespace B13\Anchors\Service;
 
+use TYPO3\CMS\Core\Cache\CacheDataCollector;
+use TYPO3\CMS\Core\Cache\CacheTag;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\LanguageAspect;
 use TYPO3\CMS\Core\Context\LanguageAspectFactory;
@@ -40,9 +42,26 @@ final class AnchorResolver
      * @param int $uid uid of the content element, as found in a "#c123" fragment
      * @param array<string, mixed> $page default language record of the page the element is shown on
      * @param SiteLanguage $language language the page is requested in
+     * @param CacheDataCollector|null $cacheDataCollector receives the cache tags of all records the result depends on
      * @return string|null null if the element has no anchor or is not shown on the page in that language
      */
-    public function resolveForPage(int $uid, array $page, SiteLanguage $language): ?string
+    public function resolveForPage(int $uid, array $page, SiteLanguage $language, ?CacheDataCollector $cacheDataCollector = null): ?string
+    {
+        // The requested uid is tagged even if nothing is found, so that an anchor set later is picked up.
+        $uids = [$uid];
+        $anchor = $this->findAnchor($uid, $page, $language, $uids);
+        $cacheDataCollector?->addCacheTags(...array_map(
+            static fn (int $uid): CacheTag => new CacheTag(AnchorField::TABLE . '_' . $uid),
+            array_values(array_unique($uids))
+        ));
+        return $anchor;
+    }
+
+    /**
+     * @param array<string, mixed> $page
+     * @param list<int> $uids uids of all records that were looked at
+     */
+    private function findAnchor(int $uid, array $page, SiteLanguage $language, array &$uids): ?string
     {
         $context = clone $this->context;
         $context->setAspect('language', LanguageAspectFactory::createFromSiteLanguage($language));
@@ -56,6 +75,7 @@ final class AnchorResolver
         $row = $this->fetchRow($context, $pageRepository, ['uid' => $uid]);
         if ($row !== null && (int)$row['sys_language_uid'] > 0 && (int)$row['l18n_parent'] > 0) {
             // A translation is shown through its default language record.
+            $uids[] = (int)$row['l18n_parent'];
             $row = $this->fetchRow($context, $pageRepository, ['uid' => (int)$row['l18n_parent']]);
         }
         if ($row === null) {
@@ -78,6 +98,7 @@ final class AnchorResolver
             if (!is_array($row)) {
                 return null;
             }
+            $uids[] = (int)($row['_LOCALIZED_UID'] ?? $row['uid']);
         }
         $anchor = trim((string)($row[AnchorField::NAME] ?? ''));
         return $anchor !== '' ? $anchor : null;

@@ -14,6 +14,7 @@ namespace B13\Anchors\EventListener;
 
 use B13\Anchors\Service\AnchorResolver;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
+use TYPO3\CMS\Core\Cache\CacheDataCollector;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Site\Entity\SiteInterface;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
@@ -44,7 +45,14 @@ final class RewriteContentElementFragment
         if ($language === null) {
             return;
         }
-        $anchor = $this->anchorResolver->resolveForPage((int)$matches[1], $event->getPage(), $language);
+        // The rewritten link ends up in the cached page, which therefore depends on the linked element.
+        $cacheDataCollector = $event->getRequest()->getAttribute('frontend.cache.collector');
+        $anchor = $this->anchorResolver->resolveForPage(
+            (int)$matches[1],
+            $event->getPage(),
+            $language,
+            $cacheDataCollector instanceof CacheDataCollector ? $cacheDataCollector : null
+        );
         if ($anchor !== null) {
             $event->setFragment($anchor);
         }
