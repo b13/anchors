@@ -1,0 +1,19 @@
+"pages"
+,"uid","pid","title","slug","sys_language_uid","l10n_parent","doktype","is_siteroot"
+,1,0,"Home","/",0,0,1,1
+,2,0,"Startseite","/",1,1,1,1
+,3,1,"Other page","/other",0,0,1,0
+,5,0,"Second site","/",0,0,1,1
+,6,0,"Zweite Site","/",1,5,1,1
+"tt_content"
+,"uid","pid","sys_language_uid","l18n_parent","CType","header","bodytext","tx_anchors_anchor","colPos","sorting"
+,10,1,0,0,"text","Hreflang","Body","hreflang",0,10
+,11,1,1,10,"text","Hreflang DE","Inhalt","hreflang-de",0,10
+,14,1,0,0,"text","Plain","Body","plain",0,20
+,15,1,1,0,"text","Nur Deutsch","Inhalt","nur-de",0,30
+,20,3,0,0,"text","FAQ","Body","faq",0,10
+,21,3,1,20,"text","FAQ DE","Inhalt","faq-de",0,10
+,30,3,0,0,"text","Links","<p><a href=""t3://page?uid=1#10"">a</a> <a href=""t3://page?uid=1#11"">b</a> <a href=""t3://page?uid=1#14"">c</a> <a href=""t3://page?uid=1#15"">d</a> <a href=""t3://page?uid=1&amp;L=1#10"">e</a> <a href=""t3://page?uid=2#11"">f</a></p>","",0,20
+,40,1,0,0,"text","Links","<p>none</p>","",0,40
+,41,1,1,40,"text","Links DE","<p><a href=""t3://page?uid=1#10"">a</a> <a href=""t3://page?uid=1#14"">b</a> <a href=""t3://page?uid=1#15"">c</a> <a href=""t3://page?uid=3#20"">d</a> <a href=""t3://page?uid=5#50"">e</a></p>","",0,40
+,50,5,0,0,"text","Contact","Body","contact",0,10

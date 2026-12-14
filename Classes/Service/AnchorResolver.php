@@ -12,19 +12,21 @@ declare(strict_types=1);
 
 namespace B13\Anchors\Service;
 
-use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\LanguageAspect;
 use TYPO3\CMS\Core\Context\LanguageAspectFactory;
+use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\FrontendRestrictionContainer;
 use TYPO3\CMS\Core\Domain\Repository\PageRepository;
-use TYPO3\CMS\Core\Site\Entity\Site;
+use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
+use TYPO3\CMS\Core\Type\Bitmask\PageTranslationVisibility;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
- * Finds the readable anchor of a content element as the frontend shows it:
- * visible, in the current workspace, with the language overlay applied.
+ * Finds the readable anchor of a content element as the frontend shows it
+ * on its page: visible, in the current workspace, and in the language the
+ * content of that page is rendered in.
  */
 final class AnchorResolver
 {
@@ -35,34 +37,44 @@ final class AnchorResolver
     }
 
     /**
-     * @param int|null $languageId null means the language of the current request
+     * @param int $uid uid of the content element, as found in a "#c123" fragment
+     * @param array<string, mixed> $page default language record of the page the element is shown on
+     * @param SiteLanguage $language language the page is requested in
+     * @return string|null null if the element has no anchor or is not shown on the page in that language
      */
-    public function resolve(int $uid, ?int $languageId, ?ServerRequestInterface $request = null): ?string
+    public function resolveForPage(int $uid, array $page, SiteLanguage $language): ?string
     {
         $context = clone $this->context;
-        if ($languageId !== null) {
-            $context->setAspect('language', $this->createLanguageAspect($languageId, $request));
-        }
-        $languageAspect = $context->getAspect('language');
-
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(AnchorField::TABLE);
-        $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $context));
-        $row = $queryBuilder->select('*')
-            ->from(AnchorField::TABLE)
-            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \TYPO3\CMS\Core\Database\Connection::PARAM_INT)))
-            ->executeQuery()
-            ->fetchAssociative();
-        if (!is_array($row)) {
-            return null;
-        }
-
+        $context->setAspect('language', LanguageAspectFactory::createFromSiteLanguage($language));
         $pageRepository = GeneralUtility::makeInstance(PageRepository::class, $context);
-        $pageRepository->versionOL(AnchorField::TABLE, $row);
-        if (!is_array($row)) {
+        $languageAspect = $this->contentLanguageOfPage($page, $language, $pageRepository);
+        if ($languageAspect === null) {
             return null;
         }
-        if ((int)($row['sys_language_uid'] ?? 0) === 0 && $languageAspect instanceof LanguageAspect && $languageAspect->getContentId() > 0) {
-            $row = $pageRepository->getLanguageOverlay(AnchorField::TABLE, $row, $languageAspect);
+        $context->setAspect('language', $languageAspect);
+
+        $row = $this->fetchRow($context, $pageRepository, ['uid' => $uid]);
+        if ($row !== null && (int)$row['sys_language_uid'] > 0 && (int)$row['l18n_parent'] > 0) {
+            // A translation is shown through its default language record.
+            $row = $this->fetchRow($context, $pageRepository, ['uid' => (int)$row['l18n_parent']]);
+        }
+        if ($row === null) {
+            return null;
+        }
+
+        $rowLanguageId = (int)$row['sys_language_uid'];
+        $contentId = $languageAspect->getContentId();
+        if ($rowLanguageId > 0 && $rowLanguageId !== $contentId) {
+            // A record without default language record is only shown in its own language.
+            return null;
+        }
+        if ($rowLanguageId === 0 && $contentId > 0) {
+            if ($languageAspect->doOverlays()) {
+                $row = $pageRepository->getLanguageOverlay(AnchorField::TABLE, $row, $languageAspect);
+            } else {
+                // Free mode: only records of the content language are shown, without overlays.
+                $row = $this->fetchRow($context, $pageRepository, ['l18n_parent' => (int)$row['uid'], 'sys_language_uid' => $contentId]);
+            }
             if (!is_array($row)) {
                 return null;
             }
@@ -71,15 +83,65 @@ final class AnchorResolver
         return $anchor !== '' ? $anchor : null;
     }
 
-    private function createLanguageAspect(int $languageId, ?ServerRequestInterface $request): LanguageAspect
+    /**
+     * The language the content of a page is rendered in, following the
+     * fallback rules the frontend applies when a page is not translated.
+     *
+     * @param array<string, mixed> $page
+     * @return LanguageAspect|null null if the page is not available in the language
+     */
+    private function contentLanguageOfPage(array $page, SiteLanguage $language, PageRepository $pageRepository): ?LanguageAspect
     {
-        $site = $request?->getAttribute('site');
-        if ($site instanceof Site) {
-            try {
-                return LanguageAspectFactory::createFromSiteLanguage($site->getLanguageById($languageId));
-            } catch (\InvalidArgumentException) {
-            }
+        $languageAspect = LanguageAspectFactory::createFromSiteLanguage($language);
+        if ($languageAspect->getId() === 0) {
+            return $languageAspect;
         }
-        return new LanguageAspect($languageId, $languageId, LanguageAspect::OVERLAYS_MIXED);
+        $overlay = $pageRepository->getPageOverlay($page, $languageAspect);
+        $overlaidLanguageId = (int)($overlay['sys_language_uid'] ?? 0);
+        if ($overlaidLanguageId === $languageAspect->getId()) {
+            return $languageAspect;
+        }
+        if ((new PageTranslationVisibility((int)($page['l18n_cfg'] ?? 0)))->shouldHideTranslationIfNoTranslatedRecordExists()) {
+            return null;
+        }
+        switch ($languageAspect->getLegacyLanguageMode()) {
+            case 'strict':
+                return null;
+            case 'content_fallback':
+                foreach ($languageAspect->getFallbackChain() as $fallback) {
+                    if ($fallback === '0' || $fallback === 0 || $fallback === '') {
+                        return new LanguageAspect($languageAspect->getId(), 0, $languageAspect->getOverlayType(), $languageAspect->getFallbackChain());
+                    }
+                    if (is_numeric($fallback) && $overlaidLanguageId === (int)$fallback) {
+                        return new LanguageAspect($languageAspect->getId(), (int)$fallback, $languageAspect->getOverlayType(), $languageAspect->getFallbackChain());
+                    }
+                    if ($fallback === 'pageNotFound') {
+                        return null;
+                    }
+                }
+                return $languageAspect;
+            default:
+                return new LanguageAspect(0, 0, $languageAspect->getOverlayType(), $languageAspect->getFallbackChain());
+        }
+    }
+
+    /**
+     * @param array<string, int> $identifiers
+     * @return array<string, mixed>|null
+     */
+    private function fetchRow(Context $context, PageRepository $pageRepository, array $identifiers): ?array
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(AnchorField::TABLE);
+        $queryBuilder->setRestrictions(GeneralUtility::makeInstance(FrontendRestrictionContainer::class, $context));
+        $queryBuilder->select('*')->from(AnchorField::TABLE);
+        foreach ($identifiers as $field => $value) {
+            $queryBuilder->andWhere($queryBuilder->expr()->eq($field, $queryBuilder->createNamedParameter($value, Connection::PARAM_INT)));
+        }
+        $row = $queryBuilder->executeQuery()->fetchAssociative();
+        if (!is_array($row)) {
+            return null;
+        }
+        $pageRepository->versionOL(AnchorField::TABLE, $row);
+        return is_array($row) ? $row : null;
     }
 }
