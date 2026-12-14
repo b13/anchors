@@ -58,7 +58,8 @@ the page. The link ends in `#pricing`, and the element has `id="pricing"`.
 
 **One field per content element.** The value is cleaned when the record is
 saved: lowercase letters, digits, `-` and `_`, umlauts transliterated, at most
-64 characters. `Über uns` becomes `ueber-uns`, `Price <100` becomes
+64 characters, HTML tags removed. `Über uns` becomes `ueber-uns`,
+`<strong>Pricing</strong>` becomes `pricing`, `Price <100` becomes
 `price-100`. The field is optional; without a value the element keeps `#c123`.
 
 **In templates.** Every `tt_content` record object gets two extra properties:

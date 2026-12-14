@@ -40,7 +40,12 @@ final class AnchorNormalizerTest extends FunctionalTestCase
         yield 'entity for markup character' => ['price &lt;100', 'price-100'];
         yield 'entity for umlaut' => ['&Uuml;ber uns', 'ueber-uns'];
         yield 'non-breaking space entity' => ['our&nbsp;team', 'our-team'];
-        yield 'markup is not removed, only its brackets' => ['<b>Bold</b> move', 'b-bold-b-move'];
+        yield 'markup is removed' => ['<strong>Preise</strong>', 'preise'];
+        yield 'markup separates words' => ['<b>Bold</b>move', 'bold-move'];
+        yield 'markup with attributes' => ['<span class="x">Team</span>', 'team'];
+        yield 'self-closing markup' => ['Our<br/>team', 'our-team'];
+        yield 'less than before a word is no markup' => ['a <b c', 'a-b-c'];
+        yield 'escaped markup is text' => ['&lt;b&gt;Bold', 'b-bold'];
         yield 'digits only' => ['2024', '2024'];
         yield 'leading digits' => ['123abc', '123abc'];
         yield 'empty' => ['   ', ''];

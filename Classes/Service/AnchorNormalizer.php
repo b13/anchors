@@ -29,7 +29,9 @@ final class AnchorNormalizer
 
     public function normalize(string $value): string
     {
-        // Entities first, so "a&amp;b" is read as "a&b". Markup characters then only separate words.
+        // Pasted markup is dropped, a "<" or ">" that opens no tag stays and only separates words.
+        $value = (string)preg_replace('/<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/i', ' ', $value);
+        // Entities next, so "a&amp;b" is read as "a&b".
         $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
         $value = ltrim(trim($value), '#');
         $value = mb_strtolower($value, 'utf-8');
