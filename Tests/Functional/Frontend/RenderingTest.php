@@ -14,6 +14,8 @@ namespace B13\Anchors\Tests\Functional\Frontend;
 
 use B13\Anchors\Tests\Functional\SiteTrait;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Site\Set\SetDefinition;
+use TYPO3\CMS\Core\Site\Set\SetRegistry;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
@@ -44,6 +46,25 @@ final class RenderingTest extends FunctionalTestCase
                 'EXT:anchors/Tests/Functional/Fixtures/setup.typoscript',
             ],
         ]);
+    }
+
+    /**
+     * The rendering tests include the TypoScript of the set by path. This makes
+     * sure the set itself is valid and brings fluid_styled_content along.
+     */
+    #[Test]
+    public function siteSetIsRegisteredWithItsDependency(): void
+    {
+        $setRegistry = $this->get(SetRegistry::class);
+
+        self::assertTrue($setRegistry->hasSet('b13/anchors-fluid-styled-content'));
+        self::assertSame(
+            ['typo3/fluid-styled-content', 'b13/anchors-fluid-styled-content'],
+            array_map(
+                static fn (SetDefinition $set): string => $set->name,
+                $setRegistry->getSets('b13/anchors-fluid-styled-content')
+            )
+        );
     }
 
     #[Test]
