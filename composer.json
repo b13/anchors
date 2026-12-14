@@ -60,10 +60,11 @@
     "extra": {
         "typo3/cms": {
             "extension-key": "anchors",
-            "cms-package-dir": "{$vendor-dir}/typo3/cms",
             "web-dir": ".Build/Web",
-            "app-dir": ".Build",
-            "version": "0.1.0"
+            "version": "0.1.0",
+            "Package": {
+                "providesPackages": {}
+            }
         }
     },
     "support": {

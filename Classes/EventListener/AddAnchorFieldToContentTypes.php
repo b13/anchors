@@ -18,6 +18,7 @@ use B13\Anchors\Service\AnchorField;
 use TYPO3\CMS\Core\Attribute\AsEventListener;
 use TYPO3\CMS\Core\Configuration\Event\AfterTcaCompilationEvent;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * Adds the anchor field to every content type, after all TCA overrides of all
@@ -43,12 +44,38 @@ final class AddAnchorFieldToContentTypes
             $showitem = (string)($typeConfiguration['showitem'] ?? '');
             if ($showitem === ''
                 || !$configuration->isEnabledForType((string)$type)
-                || preg_match('/(^|[\s,])' . AnchorField::NAME . '([;,\s]|$)/', $showitem) === 1
+                || $this->containsField($showitem, $tca[AnchorField::TABLE]['palettes'] ?? [])
             ) {
                 continue;
             }
             $tca[AnchorField::TABLE]['types'][$type]['showitem'] = ShowitemInserter::insert($showitem, AnchorField::NAME);
         }
         $event->setTca($tca);
+    }
+
+    /**
+     * The field counts as present if the type lists it directly or in one of
+     * its palettes. FormEngine would render it twice otherwise.
+     *
+     * @param array<string, mixed> $palettes
+     */
+    private function containsField(string $showitem, array $palettes): bool
+    {
+        foreach (GeneralUtility::trimExplode(',', $showitem, true) as $item) {
+            $parts = GeneralUtility::trimExplode(';', $item);
+            if ($parts[0] === AnchorField::NAME) {
+                return true;
+            }
+            if ($parts[0] !== '--palette--') {
+                continue;
+            }
+            $paletteShowitem = (string)($palettes[$parts[2] ?? '']['showitem'] ?? '');
+            foreach (GeneralUtility::trimExplode(',', $paletteShowitem, true) as $paletteItem) {
+                if (GeneralUtility::trimExplode(';', $paletteItem)[0] === AnchorField::NAME) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 }

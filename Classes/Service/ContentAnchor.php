@@ -45,7 +45,8 @@ final class ContentAnchor
         }
         $custom = trim((string)($row[AnchorField::NAME] ?? ''));
         if ($custom !== '') {
-            return new self($custom, $defaultIds, true);
+            // A readable anchor equal to the own default id must not be rendered twice.
+            return new self($custom, array_values(array_diff($defaultIds, [$custom])), true);
         }
         return new self(array_shift($defaultIds), $defaultIds, false);
     }

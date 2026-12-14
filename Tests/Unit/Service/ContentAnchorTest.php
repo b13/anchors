@@ -39,6 +39,16 @@ final class ContentAnchorTest extends UnitTestCase
     }
 
     #[Test]
+    public function readableAnchorEqualToTheDefaultIdIsNoAlias(): void
+    {
+        $anchor = ContentAnchor::fromRow(['uid' => 21, 'tx_anchors_anchor' => 'c21'], 34);
+
+        self::assertSame('c21', $anchor->id);
+        self::assertSame(['c34'], $anchor->aliases);
+        self::assertTrue($anchor->isCustom);
+    }
+
+    #[Test]
     public function translationKeepsBothDefaultIds(): void
     {
         $anchor = ContentAnchor::fromRow(['uid' => 12, 'tx_anchors_anchor' => 'hreflang'], 34);

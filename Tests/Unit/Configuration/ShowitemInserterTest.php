@@ -43,6 +43,14 @@ final class ShowitemInserterTest extends UnitTestCase
     }
 
     #[Test]
+    public function insertsAtTheEndOfTheImplicitFirstTab(): void
+    {
+        $result = ShowitemInserter::insert('CType, pi_flexform, --div--;Appearance, frame_class, --div--;Access, hidden', 'anchor');
+
+        self::assertSame('CType, pi_flexform, anchor, --div--;Appearance, frame_class, --div--;Access, hidden', $result);
+    }
+
+    #[Test]
     public function appendsWithoutTabs(): void
     {
         self::assertSame('CType, bodytext, anchor', ShowitemInserter::insert('CType, bodytext', 'anchor'));

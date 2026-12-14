@@ -25,7 +25,13 @@ composer require b13/anchors
 vendor/bin/typo3 extension:setup -e anchors
 ```
 
-Every content type now has the field **Anchor**, below the header fields.
+Every content type except the divider now has the field **Anchor**, below the
+header fields.
+
+The field alone changes nothing in the frontend: your templates have to
+render the anchor as `id`. Do this before editors start to fill the field.
+Links are rewritten to the readable anchor as soon as an element has one, and
+they lead nowhere on a page whose template still renders `id="c123"` only.
 
 If your site uses the fluid_styled_content templates, add the site set
 **Anchors: readable ids in fluid_styled_content** (`b13/anchors-fluid-styled-content`)
@@ -52,8 +58,9 @@ the page. The link ends in `#pricing`, and the element has `id="pricing"`.
 
 **One field per content element.** The value is cleaned when the record is
 saved: lowercase letters, digits, `-` and `_`, umlauts transliterated, at most
-64 characters. `Über uns` becomes `ueber-uns`. The field is optional; without
-a value the element keeps `#c123`.
+64 characters, HTML tags removed. `Über uns` becomes `ueber-uns`,
+`<strong>Pricing</strong>` becomes `pricing`, `Price <100` becomes
+`price-100`. The field is optional; without a value the element keeps `#c123`.
 
 **In templates.** Every `tt_content` record object gets two extra properties:
 
@@ -66,9 +73,13 @@ a value the element keeps `#c123`.
 relations, workspaces, and cache tags.
 
 **Links.** Links to content elements (`t3://page?uid=12#123`, as the link
-browser stores them) are rendered with the readable anchor of that element in
-the target language. Hidden elements, elements without an anchor, and elements
-without a translation in strict language mode keep `#c123`.
+browser stores them) are rendered with the readable anchor the target page
+shows in the language it is rendered in. That follows the site, the
+translation, and the fallback type of the target page, not of the page that
+contains the link. Hidden elements, elements without an anchor, and elements
+the target page does not show in that language keep `#c123`. Pages with a
+rewritten link are tagged with the linked element, so they are rendered again
+when its anchor changes.
 
 **Languages.** The anchor is stored per language. A translation takes over the
 anchor of the default language and follows it when it changes, until an
@@ -81,7 +92,16 @@ same page uses the same anchor in the same language. In a workspace, elements
 count with their workspace version; elements deleted in the workspace do not
 count. Elements set to "All languages" collide with every language. The value is
 saved as entered, nothing is renamed. Editors are also warned about values that
-look like a default id (`c99`) and about reserved ids.
+look like a default id (`c99`), reserved ids, plain numbers (TYPO3 links
+`#2024` as `#c2024`), and input that has no usable characters and is saved
+empty.
+
+An element is checked when its anchor, page, or language is saved, when it is
+copied or moved, and when it is restored from the recycler. A copy keeps the
+anchor of the original, so copying an element within its page always warns.
+Hidden elements count, because they will be shown later. Publishing a
+workspace is not checked. On the command line, in the scheduler, and in
+imports the warning goes to the system log instead.
 
 ## Configuration
 
@@ -108,6 +128,13 @@ Grant the field to editor groups like any other excluded field
 - Two elements with the same anchor on one page produce a duplicate id in
   the frontend. Editors get a warning when they save; the extension does not
   rename anything on its own.
+- Renaming an anchor breaks bookmarks and external links to the old name.
+  There is no history of old anchors. Links set in TYPO3 follow the new name.
+- The default ids are rendered on empty `span` elements inside the element.
+  CSS or JavaScript that targets `#c123` as the element itself needs the
+  readable anchor instead.
+- A newly created translation of a linked element shows up in links on other
+  pages once their cache is flushed.
 
 ## Issues and Contributions
 

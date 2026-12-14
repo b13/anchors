@@ -41,7 +41,8 @@ final class ShowitemInserter
             }
         }
         if ($position === null) {
-            $tabs = 0;
+            // Without a leading "--div--" the first tab is implicit.
+            $tabs = str_starts_with($items[0] ?? '', '--div--') ? 0 : 1;
             foreach ($items as $index => $item) {
                 if (str_starts_with($item, '--div--')) {
                     $tabs++;

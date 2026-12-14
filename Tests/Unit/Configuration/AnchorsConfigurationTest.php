@@ -13,7 +13,10 @@ declare(strict_types=1);
 namespace B13\Anchors\Tests\Unit\Configuration;
 
 use B13\Anchors\Configuration\AnchorsConfiguration;
+use B13\Anchors\Service\AnchorNormalizer;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Charset\CharsetConverter;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Unit\UnitTestCase;
 
 final class AnchorsConfigurationTest extends UnitTestCase
@@ -46,11 +49,16 @@ final class AnchorsConfigurationTest extends UnitTestCase
     }
 
     #[Test]
-    public function reservedAnchorsAreCaseInsensitive(): void
+    public function reservedAnchorsAreNormalizedLikeAnchors(): void
     {
-        $configuration = AnchorsConfiguration::fromArray(['reservedAnchors' => 'Main, footer']);
+        $charsetConverter = self::createStub(CharsetConverter::class);
+        $charsetConverter->method('utf8_char_mapping')->willReturnArgument(0);
+        GeneralUtility::addInstance(AnchorNormalizer::class, new AnchorNormalizer($charsetConverter));
+        $configuration = AnchorsConfiguration::fromArray(['reservedAnchors' => 'Main, #footer, Main Nav, !!!']);
 
+        self::assertSame(['main', 'footer', 'main-nav'], $configuration->reservedAnchors);
         self::assertTrue($configuration->isReserved('main'));
+        self::assertTrue($configuration->isReserved('main-nav'));
         self::assertFalse($configuration->isReserved('pricing'));
     }
 }
