@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 namespace B13\Anchors\Configuration;
 
+use B13\Anchors\Service\AnchorNormalizer;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
@@ -48,11 +49,13 @@ final class AnchorsConfiguration
     public static function fromArray(array $configuration): self
     {
         $list = static fn (string $key): array => GeneralUtility::trimExplode(',', (string)($configuration[$key] ?? ''), true);
-        return new self(
-            $list('enabledTypes'),
-            $list('disabledTypes'),
-            array_map(strtolower(...), $list('reservedAnchors')),
-        );
+        $reservedAnchors = $list('reservedAnchors');
+        if ($reservedAnchors !== []) {
+            // Same form as stored anchors, otherwise "Main Nav" never matches "main-nav".
+            $normalizer = GeneralUtility::makeInstance(AnchorNormalizer::class);
+            $reservedAnchors = array_values(array_filter(array_map($normalizer->normalize(...), $reservedAnchors)));
+        }
+        return new self($list('enabledTypes'), $list('disabledTypes'), $reservedAnchors);
     }
 
     public function isEnabledForType(string $type): bool
