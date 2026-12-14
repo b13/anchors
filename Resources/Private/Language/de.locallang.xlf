@@ -23,6 +23,10 @@
                 <source>The anchor "#%1$s" is reserved, because the page template already uses this id. Choose a different name.</source>
                 <target>Der Sprunganker „#%1$s“ ist reserviert, weil das Seiten-Template diese ID schon verwendet. Bitte einen anderen Namen wählen.</target>
             </trans-unit>
+            <trans-unit id="warning.empty" resname="warning.empty">
+                <source>The anchor "%1$s" contains no usable characters and was saved empty. Use letters a-z, digits, "-" or "_".</source>
+                <target>Der Sprunganker „%1$s“ enthält keine verwendbaren Zeichen und wurde leer gespeichert. Bitte Buchstaben a-z, Ziffern, „-“ oder „_“ verwenden.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

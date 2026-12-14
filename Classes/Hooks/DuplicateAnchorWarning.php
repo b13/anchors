@@ -73,11 +73,26 @@ final class DuplicateAnchorWarning
      */
     public function processDatamap_afterDatabaseOperations(string $status, string $table, string|int $id, array $fieldArray, DataHandler $dataHandler): void
     {
-        if ($table !== AnchorField::TABLE || array_intersect_key($fieldArray, self::RELEVANT_FIELDS) === []) {
+        if ($table !== AnchorField::TABLE) {
             return;
         }
         $uid = MathUtility::canBeInterpretedAsInteger($id) ? (int)$id : (int)($dataHandler->substNEWwithIDs[$id] ?? 0);
-        $this->check($uid, $dataHandler);
+        $record = $this->fetchRecord($uid, (int)$dataHandler->BE_USER->workspace);
+        if ($record === null) {
+            return;
+        }
+        // In a workspace $id is the uid of the version, the submitted data is keyed by the live uid.
+        $submitted = $dataHandler->datamap[$table][$id][AnchorField::NAME]
+            ?? $dataHandler->datamap[$table][(int)$record['t3ver_oid']][AnchorField::NAME]
+            ?? '';
+        $submitted = is_scalar($submitted) ? trim((string)$submitted) : '';
+        $isRelevantChange = array_intersect_key($fieldArray, self::RELEVANT_FIELDS) !== [];
+        if ((string)$record[AnchorField::NAME] === '' && $submitted !== '') {
+            // Nothing usable was left of the input. Say so instead of silently saving an empty anchor.
+            $this->report([sprintf($this->translate('warning.empty'), $submitted)], $record, $dataHandler);
+        } elseif ($isRelevantChange) {
+            $this->report($this->findProblems($record), $record, $dataHandler);
+        }
     }
 
     /**
@@ -93,15 +108,21 @@ final class DuplicateAnchorWarning
             // Pasting into another language: the element is checked when these fields are saved.
             return;
         }
-        $this->check((int)$id, $dataHandler);
+        $record = $this->fetchRecord((int)$id, (int)$dataHandler->BE_USER->workspace);
+        if ($record !== null) {
+            $this->report($this->findProblems($record), $record, $dataHandler);
+        }
     }
 
-    private function check(int $uid, DataHandler $dataHandler): void
+    /**
+     * @param array<string, mixed> $record
+     * @return list<string>
+     */
+    private function findProblems(array $record): array
     {
-        $record = $this->fetchRecord($uid, (int)$dataHandler->BE_USER->workspace);
-        $anchor = (string)($record[AnchorField::NAME] ?? '');
-        if ($record === null || $anchor === '') {
-            return;
+        $anchor = (string)$record[AnchorField::NAME];
+        if ($anchor === '') {
+            return [];
         }
         $uid = (int)$record['uid'];
         $workspaceId = (int)$record['t3ver_wsid'];
@@ -124,15 +145,7 @@ final class DuplicateAnchorWarning
                 (int)$conflict['uid']
             );
         }
-        $reported = $this->reported[$dataHandler] ?? [];
-        foreach ($messages as $message) {
-            if (isset($reported[$message])) {
-                continue;
-            }
-            $reported[$message] = true;
-            $this->report($message, $liveUid, (int)$record['pid'], $dataHandler);
-        }
-        $this->reported[$dataHandler] = $reported;
+        return $messages;
     }
 
     /**
@@ -140,17 +153,40 @@ final class DuplicateAnchorWarning
      * backend web request. Console commands, the scheduler and imports get a
      * log entry instead. It is a plain message, so it does not count as an
      * error of the DataHandler run.
+     *
+     * @param list<string> $messages
+     * @param array<string, mixed> $record
      */
-    private function report(string $message, int $uid, int $pid, DataHandler $dataHandler): void
+    private function report(array $messages, array $record, DataHandler $dataHandler): void
     {
-        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
-        if (!Environment::isCli() && $request instanceof ServerRequestInterface && ApplicationType::fromRequest($request)->isBackend()) {
-            $this->flashMessageService->getMessageQueueByIdentifier()->enqueue(
-                new FlashMessage($message, $this->translate('warning.title'), ContextualFeedbackSeverity::WARNING, true)
-            );
+        $reported = $this->reported[$dataHandler] ?? [];
+        $messages = array_diff($messages, array_keys($reported));
+        if ($messages === []) {
             return;
         }
-        $dataHandler->log(AnchorField::TABLE, $uid, DatabaseAction::CHECK, null, SystemLogErrorClassification::MESSAGE, $message, null, [], $pid);
+        $this->reported[$dataHandler] = $reported + array_fill_keys($messages, true);
+        $request = $GLOBALS['TYPO3_REQUEST'] ?? null;
+        $isBackendWebRequest = !Environment::isCli() && $request instanceof ServerRequestInterface && ApplicationType::fromRequest($request)->isBackend();
+        foreach ($messages as $message) {
+            if ($isBackendWebRequest) {
+                $this->flashMessageService->getMessageQueueByIdentifier()->enqueue(
+                    new FlashMessage($message, $this->translate('warning.title'), ContextualFeedbackSeverity::WARNING, true)
+                );
+            } else {
+                $dataHandler->log(
+                    AnchorField::TABLE,
+                    (int)$record['t3ver_oid'] ?: (int)$record['uid'],
+                    DatabaseAction::CHECK,
+                    null,
+                    SystemLogErrorClassification::MESSAGE,
+                    // The log treats the text as a format string.
+                    str_replace('%', '%%', $message),
+                    null,
+                    [],
+                    (int)$record['pid']
+                );
+            }
+        }
     }
 
     /**

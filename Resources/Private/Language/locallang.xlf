@@ -18,6 +18,9 @@
             <trans-unit id="warning.reserved" resname="warning.reserved">
                 <source>The anchor "#%1$s" is reserved, because the page template already uses this id. Choose a different name.</source>
             </trans-unit>
+            <trans-unit id="warning.empty" resname="warning.empty">
+                <source>The anchor "%1$s" contains no usable characters and was saved empty. Use letters a-z, digits, "-" or "_".</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

@@ -13,6 +13,7 @@ declare(strict_types=1);
 namespace B13\Anchors\Tests\Functional\Hooks;
 
 use B13\Anchors\Tests\Functional\SiteTrait;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Authentication\CommandLineUserAuthentication;
 use TYPO3\CMS\Core\Core\Environment;
@@ -90,6 +91,50 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
         $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => 'Über uns!']]]);
 
         self::assertSame('ueber-uns', $this->anchorOf(21));
+    }
+
+    public static function unusableValuesProvider(): \Generator
+    {
+        yield 'only symbols' => ['!!!'];
+        yield 'no latin transliteration' => ['日本語'];
+        yield 'markup characters' => ['<&>'];
+    }
+
+    #[Test]
+    #[DataProvider('unusableValuesProvider')]
+    public function valueWithoutUsableCharactersWarns(string $value): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => $value]]]);
+
+        self::assertSame('', $this->anchorOf(21));
+        $messages = $this->flashMessages(true);
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('"' . $value . '"', $messages[0]);
+        self::assertStringContainsString('saved empty', $messages[0]);
+
+        // Same input again on the now empty field: nothing changes in the database, the hint is still due.
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => $value]]]);
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function valueWithoutUsableCharactersWarnsForNewRecordAndInWorkspace(): void
+    {
+        $this->save(['tt_content' => ['NEW1' => ['pid' => 3, 'CType' => 'text', 'header' => 'New', 'tx_anchors_anchor' => '???']]]);
+        self::assertCount(1, $this->flashMessages(true));
+
+        $GLOBALS['BE_USER']->setWorkspace(1);
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => '???']]]);
+        self::assertCount(1, $this->flashMessages());
+    }
+
+    #[Test]
+    public function clearingTheAnchorDoesNotWarn(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => '  ']]]);
+
+        self::assertSame('', $this->anchorOf(21));
+        self::assertSame([], $this->flashMessages());
     }
 
     #[Test]
