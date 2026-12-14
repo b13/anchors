@@ -23,6 +23,10 @@
                 <source>The anchor "#%1$s" is reserved, because the page template already uses this id. Choose a different name.</source>
                 <target>Der Sprunganker „#%1$s“ ist reserviert, weil das Seiten-Template diese ID schon verwendet. Bitte einen anderen Namen wählen.</target>
             </trans-unit>
+            <trans-unit id="warning.numeric" resname="warning.numeric">
+                <source>The anchor "#%1$s" consists of digits only. TYPO3 turns links to it into "#c%1$s", so they do not reach this element. Add a letter.</source>
+                <target>Der Sprunganker „#%1$s“ besteht nur aus Ziffern. TYPO3 macht aus Links darauf „#c%1$s“, sie erreichen dieses Element also nicht. Bitte einen Buchstaben ergänzen.</target>
+            </trans-unit>
             <trans-unit id="warning.empty" resname="warning.empty">
                 <source>The anchor "%1$s" contains no usable characters and was saved empty. Use letters a-z, digits, "-" or "_".</source>
                 <target>Der Sprunganker „%1$s“ enthält keine verwendbaren Zeichen und wurde leer gespeichert. Bitte Buchstaben a-z, Ziffern, „-“ oder „_“ verwenden.</target>

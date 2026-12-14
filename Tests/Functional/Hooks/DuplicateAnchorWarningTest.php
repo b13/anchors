@@ -220,6 +220,27 @@ final class DuplicateAnchorWarningTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function numericAnchorWarnsAndIsKept(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => '2024']]]);
+
+        $messages = $this->flashMessages();
+        self::assertCount(1, $messages);
+        self::assertStringContainsString('"#2024" consists of digits only', $messages[0]);
+        self::assertStringContainsString('"#c2024"', $messages[0]);
+        self::assertSame('2024', $this->anchorOf(21));
+    }
+
+    #[Test]
+    public function anchorWithLeadingDigitsDoesNotWarn(): void
+    {
+        $this->save(['tt_content' => [21 => ['tx_anchors_anchor' => '2024-review']]]);
+
+        self::assertSame('2024-review', $this->anchorOf(21));
+        self::assertSame([], $this->flashMessages());
+    }
+
+    #[Test]
     public function newRecordIsChecked(): void
     {
         $this->save(['tt_content' => ['NEW1' => ['pid' => 3, 'CType' => 'text', 'header' => 'New', 'tx_anchors_anchor' => 'faq']]]);

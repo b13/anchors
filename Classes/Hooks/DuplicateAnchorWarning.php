@@ -36,7 +36,8 @@ use TYPO3\CMS\Core\Utility\MathUtility;
 /**
  * Warns the editor after saving when the anchor cannot work as intended:
  * another element on the page already uses it (same language, same
- * workspace), it looks like a default id ("c123"), or it is reserved.
+ * workspace), it looks like a default id ("c123"), it is a plain number,
+ * it is reserved, or nothing usable was left of the input.
  *
  * The value is saved as entered. Nothing is renamed behind the editor's back.
  */
@@ -132,6 +133,10 @@ final class DuplicateAnchorWarning
         $messages = [];
         if ($this->normalizer->isDefaultId($anchor)) {
             $messages[] = sprintf($this->translate('warning.defaultId'), $anchor);
+        }
+        if (MathUtility::canBeInterpretedAsInteger($anchor)) {
+            // typolink reads an integer fragment as a content element uid and links to "#c<uid>".
+            $messages[] = sprintf($this->translate('warning.numeric'), $anchor);
         }
         if (AnchorsConfiguration::fromExtensionConfiguration($this->extensionConfiguration)->isReserved($anchor)) {
             $messages[] = sprintf($this->translate('warning.reserved'), $anchor);
