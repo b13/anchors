@@ -5,17 +5,16 @@ on:
     tags:
       - '*'
 
+permissions:
+  contents: read
+
 jobs:
   publish:
     name: Publish new version to TER
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    env:
-      TYPO3_API_TOKEN: ${{ secrets.TYPO3_API_TOKEN }}
 
     steps:
-      # Tags are fetched in full: the release comment below is read back off the
-      # annotated tag, which a shallow checkout would not carry.
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
@@ -30,15 +29,19 @@ jobs:
             exit 1
           fi
 
-      - name: Get version
-        id: get-version
-        run: echo "version=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: 8.2
+          extensions: intl, mbstring, json, zip, curl
+          tools: composer:v2
+          coverage: none
 
       # The version lives in three places: the tag, ext_emconf.php, and
       # composer.json (extra.typo3/cms.version). Refuse to publish if they differ.
       - name: Check version consistency
         run: |
-          version="${{ steps.get-version.outputs.version }}"
+          version="${GITHUB_REF_NAME}"
           emconf=$(php -r '$_EXTKEY="anchors"; include "ext_emconf.php"; echo $EM_CONF[$_EXTKEY]["version"];')
           composer=$(php -r 'echo json_decode(file_get_contents("composer.json"), true)["extra"]["typo3/cms"]["version"] ?? "";')
           if [[ "${emconf}" != "${version}" || "${composer}" != "${version}" ]]; then
@@ -47,19 +50,25 @@ jobs:
           fi
 
       # The annotated tag's own message becomes the TER upload comment, so a release
-      # can be described where it is created. Falls back to a generic line.
+      # can be described where it is created. Falls back to a generic line for a
+      # lightweight tag or an empty message.
+      #
+      # actions/checkout replaces the pushed annotated tag with a lightweight ref to
+      # the commit, so the tag object is fetched again before it is read. The message
+      # is untrusted text: it goes into a file and is never interpolated into a script.
       - name: Get comment
-        id: get-comment
         run: |
-          comment=$(git tag -n10 -l "${{ steps.get-version.outputs.version }}" | sed 's/^[0-9.]*[ ]*//g')
-          if [[ -z "${comment// }" ]]; then
-            comment="Released version ${{ steps.get-version.outputs.version }} of anchors"
+          tag="${GITHUB_REF_NAME}"
+          git fetch --tags --force --quiet origin
+          comment=""
+          if [[ "$(git for-each-ref --format='%(objecttype)' "refs/tags/${tag}")" == "tag" ]]; then
+            comment=$(git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/${tag}")
           fi
-          {
-            echo "comment<<EOF"
-            echo "${comment}"
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
+          if [[ -z "${comment//[[:space:]]/}" ]]; then
+            comment="Released version ${tag} of anchors"
+          fi
+          printf '%s\n' "${comment}" > "${RUNNER_TEMP}/ter-comment.txt"
+          cat "${RUNNER_TEMP}/ter-comment.txt"
 
       # Build the package from git archive so the TER upload contains exactly what
       # .gitattributes allows, the same content Composer users get.
@@ -69,19 +78,17 @@ jobs:
           git archive "${GITHUB_REF}" | tar -x -C "${RUNNER_TEMP}/anchors"
           ls -la "${RUNNER_TEMP}/anchors"
 
-      - name: Setup PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: 8.2
-          extensions: intl, mbstring, json, zip, curl
-
       - name: Install tailor
         run: composer global require typo3/tailor --prefer-dist --no-progress
 
+      # The token is only available to this one step.
       - name: Publish to TER
-        run: >
-          php ~/.composer/vendor/bin/tailor ter:publish
-          --path="${RUNNER_TEMP}/anchors"
-          --comment "${{ steps.get-comment.outputs.comment }}"
-          "${{ steps.get-version.outputs.version }}"
-          anchors
+        env:
+          TYPO3_API_TOKEN: ${{ secrets.TYPO3_API_TOKEN }}
+        run: |
+          comment=$(cat "${RUNNER_TEMP}/ter-comment.txt")
+          php ~/.composer/vendor/bin/tailor ter:publish \
+            --path="${RUNNER_TEMP}/anchors" \
+            --comment "${comment}" \
+            "${GITHUB_REF_NAME}" \
+            anchors
