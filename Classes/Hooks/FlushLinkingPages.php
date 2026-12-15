@@ -17,6 +17,7 @@ use B13\Anchors\Service\LinkCacheTag;
 use TYPO3\CMS\Core\Cache\CacheManager;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Utility\MathUtility;
 
@@ -139,6 +140,23 @@ final class FlushLinkingPages
         }
     }
 
+    /**
+     * Subpages are deleted along with their parent page, without a command of
+     * their own. This runs before the page is deleted, in live as well as
+     * when a deletion is published.
+     *
+     * @param array<string, mixed> $recordToDelete
+     */
+    public function processCmdmap_deleteAction(string $table, int $uid, array $recordToDelete, bool $recordWasDeleted, DataHandler $dataHandler): void
+    {
+        if ($table !== 'pages' || (int)($recordToDelete['l10n_parent'] ?? 0) > 0 || $this->isInWorkspace($dataHandler)) {
+            return;
+        }
+        foreach ($this->subpagesOf($uid) as $subpage) {
+            $this->addTag(LinkCacheTag::forPage($subpage), $dataHandler);
+        }
+    }
+
     public function processCmdmap_afterFinish(DataHandler $dataHandler): void
     {
         $this->flush($dataHandler);
@@ -186,6 +204,30 @@ final class FlushLinkingPages
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)))
             ->executeQuery()
             ->fetchOne();
+    }
+
+    /**
+     * @return list<int> default language uids of all live pages below the page
+     */
+    private function subpagesOf(int $uid): array
+    {
+        $subpages = [];
+        $parents = [$uid];
+        while ($parents !== []) {
+            $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+            $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+            $parents = array_map(intval(...), $queryBuilder->select('uid')
+                ->from('pages')
+                ->where(
+                    $queryBuilder->expr()->in('pid', $queryBuilder->quoteArrayBasedValueListToIntegerList($parents)),
+                    $queryBuilder->expr()->eq('sys_language_uid', 0),
+                    $queryBuilder->expr()->eq('t3ver_wsid', 0)
+                )
+                ->executeQuery()
+                ->fetchFirstColumn());
+            array_push($subpages, ...$parents);
+        }
+        return $subpages;
     }
 
     private function isInWorkspace(DataHandler $dataHandler): bool

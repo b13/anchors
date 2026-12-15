@@ -17,6 +17,7 @@ use B13\Anchors\Tests\Functional\SiteTrait;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Cache\Backend\Typo3DatabaseBackend;
 use TYPO3\CMS\Core\Cache\CacheManager;
+use TYPO3\CMS\Core\Cache\Frontend\FrontendInterface;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\TestingFramework\Core\Functional\Framework\Frontend\InternalRequest;
@@ -305,6 +306,35 @@ final class LinkCacheTest extends FunctionalTestCase
         self::assertFalse($cache->has('probe'));
     }
 
+    #[Test]
+    public function deletingAPageFlushesTheTagsOfItsSubpages(): void
+    {
+        $cache = $this->cacheWithProbesForSubpages();
+
+        $this->command(['pages' => [7 => ['delete' => 1]]]);
+
+        self::assertFalse($cache->has('subpage'));
+        self::assertFalse($cache->has('nested'));
+        self::assertTrue($cache->has('other'));
+    }
+
+    #[Test]
+    public function deletingAPageInWorkspaceFlushesTheTagsOfItsSubpagesOnlyWhenPublished(): void
+    {
+        $cache = $this->cacheWithProbesForSubpages();
+        $GLOBALS['BE_USER']->setWorkspace(1);
+
+        $this->command(['pages' => [7 => ['delete' => 1]]]);
+        self::assertTrue($cache->has('subpage'));
+        self::assertTrue($cache->has('nested'));
+
+        $this->command(['pages' => [7 => ['version' => ['action' => 'publish', 'swapWith' => $this->versionOf(7, 'pages')]]]]);
+
+        self::assertFalse($cache->has('subpage'));
+        self::assertFalse($cache->has('nested'));
+        self::assertTrue($cache->has('other'));
+    }
+
     /**
      * @param array<int|string, array<string, mixed>> $contentElements
      */
@@ -360,11 +390,27 @@ final class LinkCacheTest extends FunctionalTestCase
             ->update('tt_content', ['tx_anchors_anchor' => $anchor], ['uid' => $uid]);
     }
 
-    private function versionOf(int $uid): int
+    private function versionOf(int $uid, string $table = 'tt_content'): int
     {
-        return (int)$this->getConnectionPool()->getConnectionForTable('tt_content')
-            ->select(['uid'], 'tt_content', ['t3ver_oid' => $uid, 't3ver_wsid' => 1])
+        return (int)$this->getConnectionPool()->getConnectionForTable($table)
+            ->select(['uid'], $table, ['t3ver_oid' => $uid, 't3ver_wsid' => 1])
             ->fetchOne();
+    }
+
+    /**
+     * Page 7 has the subpage 8, which has the hidden subpage 9. The cached
+     * pages stand for pages that link to content on them.
+     */
+    private function cacheWithProbesForSubpages(): FrontendInterface
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/Frontend/link_target_page.csv');
+        $this->getConnectionPool()->getConnectionForTable('pages')
+            ->insert('pages', ['uid' => 9, 'pid' => 8, 'title' => 'Nested', 'slug' => '/section/target/nested', 'doktype' => 1, 'hidden' => 1]);
+        $cache = $this->get(CacheManager::class)->getCache('pages');
+        $cache->set('subpage', 'x', [LinkCacheTag::forPage(8)]);
+        $cache->set('nested', 'x', [LinkCacheTag::forPage(9)]);
+        $cache->set('other', 'x', [LinkCacheTag::forPage(1)]);
+        return $cache;
     }
 
     /**
