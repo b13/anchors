@@ -84,7 +84,8 @@ linked element and `tx_anchors_page_<uid>` of its page. They are flushed when
 the anchor, the visibility, the page, or the language of the element changes,
 when it is deleted, restored, moved, or translated, and when a translation of
 the target page is created, hidden, shown, or deleted, or its `l18n_cfg`
-changes. Changes in a workspace flush them when they are published, not
+changes. Deleting a page also flushes the pages that link to content on its
+subpages. Changes in a workspace flush them when they are published, not
 before. Other changes, like a corrected typo or a new page title, leave the
 linking pages in the cache.
 
