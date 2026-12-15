@@ -11,8 +11,12 @@ services:
       - '../Classes/Configuration/*'
       - '../Classes/Service/AnchorField.php'
       - '../Classes/Service/ContentAnchor.php'
+      - '../Classes/Service/LinkCacheTag.php'
 
   B13\Anchors\Hooks\DuplicateAnchorWarning:
+    public: true
+
+  B13\Anchors\Hooks\FlushLinkingPages:
     public: true
 
   B13\Anchors\Form\Evaluation\AnchorEvaluation:

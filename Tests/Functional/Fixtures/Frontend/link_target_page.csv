@@ -1,0 +1,9 @@
+"pages"
+,"uid","pid","title","slug","sys_language_uid","l10n_parent","doktype","is_siteroot"
+,7,1,"Section","/section",0,0,1,0
+,8,7,"Target","/section/target",0,0,1,0
+"tt_content"
+,"uid","pid","sys_language_uid","l18n_parent","CType","header","bodytext","tx_anchors_anchor","colPos","sorting"
+,32,3,0,0,"text","Link to the target page","<p><a href=""t3://page?uid=8&amp;L=1#80"">target</a></p>","",0,40
+,80,8,0,0,"text","Target","Body","target",0,10
+,81,8,1,80,"text","Ziel","Inhalt","ziel",0,10

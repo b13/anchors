@@ -77,9 +77,17 @@ browser stores them) are rendered with the readable anchor the target page
 shows in the language it is rendered in. That follows the site, the
 translation, and the fallback type of the target page, not of the page that
 contains the link. Hidden elements, elements without an anchor, and elements
-the target page does not show in that language keep `#c123`. Pages with a
-rewritten link are tagged with the linked element, so they are rendered again
-when its anchor changes.
+the target page does not show in that language keep `#c123`.
+
+Pages with such a link are cached with the tag `tx_anchors_<uid>` of the
+linked element and `tx_anchors_page_<uid>` of its page. They are flushed when
+the anchor, the visibility, the page, or the language of the element changes,
+when it is deleted, restored, moved, or translated, and when a translation of
+the target page is created, hidden, shown, or deleted, or its `l18n_cfg`
+changes. Deleting a page also flushes the pages that link to content on its
+subpages. Changes in a workspace flush them when they are published, not
+before. Other changes, like a corrected typo or a new page title, leave the
+linking pages in the cache.
 
 **Languages.** The anchor is stored per language. A translation takes over the
 anchor of the default language and follows it when it changes, until an
@@ -133,8 +141,11 @@ Grant the field to editor groups like any other excluded field
 - The default ids are rendered on empty `span` elements inside the element.
   CSS or JavaScript that targets `#c123` as the element itself needs the
   readable anchor instead.
-- A newly created translation of a linked element shows up in links on other
-  pages once their cache is flushed.
+- Changes that bypass the DataHandler (SQL, imports that write to the
+  database directly) and changes of the site configuration, like the fallback
+  type of a language, are not detected. Flush the page cache after them.
+- An element that becomes visible or invisible by its start or stop time shows
+  up in links on other pages once their cache expires or is flushed.
 
 ## Issues and Contributions
 

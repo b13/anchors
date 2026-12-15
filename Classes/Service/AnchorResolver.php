@@ -68,10 +68,10 @@ final class AnchorResolver
         $uids = [$uid];
         $anchor = $this->findAnchor($uid, $page, $language, $uids);
         if ($cacheDataCollector !== null) {
-            $cacheDataCollector->addCacheTags(...array_map(
-                static fn (int $uid): CacheTag => new CacheTag(AnchorField::TABLE . '_' . $uid),
-                array_values(array_unique($uids))
-            ));
+            $tags = array_map(LinkCacheTag::forElement(...), array_values(array_unique($uids)));
+            // Translations of the target page and their visibility decide on the content language.
+            $tags[] = LinkCacheTag::forPage((int)($page['uid'] ?? 0));
+            $cacheDataCollector->addCacheTags(...array_map(static fn (string $tag): CacheTag => new CacheTag($tag), $tags));
             $resolved[$key] = $anchor;
             $this->resolved[$cacheDataCollector] = $resolved;
         }
