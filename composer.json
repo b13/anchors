@@ -9,7 +9,7 @@
         "fragment",
         "jump mark"
     ],
-    "homepage": "https://github.com/b13/anchors",
+    "homepage": "https://b13.com/typo3-extensions/anchors?utm_source=packagist&utm_medium=referral&utm_campaign=anchors",
     "license": [
         "GPL-2.0-or-later"
     ],
@@ -70,6 +70,7 @@
     "support": {
         "issues": "https://github.com/b13/anchors/issues",
         "source": "https://github.com/b13/anchors",
-        "security": "https://github.com/b13/anchors/blob/main/SECURITY.md"
+        "security": "https://github.com/b13/anchors/blob/main/SECURITY.md",
+        "docs": "https://b13.com/typo3-extensions/anchors?utm_source=packagist&utm_medium=referral&utm_campaign=anchors"
     }
 }
