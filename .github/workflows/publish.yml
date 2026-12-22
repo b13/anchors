@@ -57,21 +57,15 @@ jobs:
             exit 1
           fi
 
-      # The annotated tag's own message becomes the TER upload comment, so a release
-      # can be described where it is created. Falls back to a generic line for a
-      # lightweight tag or an empty message.
-      #
-      # actions/checkout replaces the pushed annotated tag with a lightweight ref to
-      # the commit, so the tag object is fetched again before it is read. The message
-      # is untrusted text: it goes into a file and is never interpolated into a script.
+      # The text of the GitHub release becomes the TER upload comment. Falls back to a
+      # generic line if the tag has no release. The text is untrusted: it goes into a
+      # file and is never interpolated into a script.
       - name: Get comment
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="${GITHUB_REF_NAME}"
-          git fetch --tags --force --quiet origin
-          comment=""
-          if [[ "$(git for-each-ref --format='%(objecttype)' "refs/tags/${tag}")" == "tag" ]]; then
-            comment=$(git for-each-ref --format='%(contents:subject)%0a%0a%(contents:body)' "refs/tags/${tag}")
-          fi
+          comment=$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body 2>/dev/null | tr -d '\r' || true)
           if [[ -z "${comment//[[:space:]]/}" ]]; then
             comment="Released version ${tag} of anchors"
           fi
@@ -86,10 +80,18 @@ jobs:
           git archive "${GITHUB_REF}" | tar -x -C "${RUNNER_TEMP}/anchors"
           ls -la "${RUNNER_TEMP}/anchors"
 
+      # TER shows support.docs of the uploaded composer.json as "Extension Manual".
+      # Only changes the copy that is uploaded, not the file in the repository.
+      - name: Use TER tracking for the docs link
+        run: |
+          composer="${RUNNER_TEMP}/anchors/composer.json"
+          jq --indent 4 '(.support.docs // empty) |= if startswith("https://b13.com/") then sub("utm_source=packagist"; "utm_source=ter") else . end' "${composer}" > "${RUNNER_TEMP}/composer.json"
+          mv "${RUNNER_TEMP}/composer.json" "${composer}"
+
       - name: Install tailor
         run: composer global require typo3/tailor:2.1.0 --prefer-dist --no-progress
 
-      # The token is only available to this one step.
+      # The token is only available to the two steps that talk to TER.
       - name: Publish to TER
         env:
           TYPO3_API_TOKEN: ${{ secrets.TYPO3_API_TOKEN }}
@@ -100,4 +102,16 @@ jobs:
             --path="${RUNNER_TEMP}/anchors" \
             --comment="${comment}" \
             "${GITHUB_REF_NAME}" \
+            anchors
+
+      - name: Update TER links
+        env:
+          TYPO3_API_TOKEN: ${{ secrets.TYPO3_API_TOKEN }}
+        run: |
+          composer="${RUNNER_TEMP}/anchors/composer.json"
+          php ~/.composer/vendor/bin/tailor ter:update \
+            --composer "$(jq -r .name "${composer}")" \
+            --manual "$(jq -r .support.docs "${composer}")" \
+            --repository "$(jq -r .support.source "${composer}")" \
+            --issues "$(jq -r .support.issues "${composer}")" \
             anchors

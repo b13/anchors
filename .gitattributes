@@ -4,4 +4,3 @@
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /.php-cs-fixer.dist.php export-ignore
-/CLAUDE.md export-ignore
